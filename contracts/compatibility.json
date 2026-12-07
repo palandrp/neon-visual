@@ -1,0 +1,7 @@
+{
+  "consumer_integration": "pending",
+  "extraction": "0.1.25",
+  "note": "Extraction baseline, not a claim of deployed consumer compatibility.",
+  "visual_schema_version": 1,
+  "visual_version": "0.1.0"
+}

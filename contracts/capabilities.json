@@ -1,0 +1,100 @@
+{
+  "appearance": "Semantic icons inherit tone; brand icons use their registered color. Use adjacent text labels.",
+  "asset_reference": {
+    "maxLength": 96,
+    "minLength": 1,
+    "pattern": "^[a-z][a-z0-9-]{0,23}:[a-z0-9]+(?:-[a-z0-9]+)*$",
+    "type": "string"
+  },
+  "chart_types": [
+    "bar",
+    "line",
+    "donut",
+    "histogram",
+    "heatmap"
+  ],
+  "charts": {
+    "chart_types": [
+      "bar",
+      "line",
+      "donut",
+      "histogram",
+      "heatmap"
+    ],
+    "contract": 1,
+    "rules": [
+      "All quantitative tiles declare unit, data_kind (illustrative, observed, derived), source and caption. Observed and derived data require a nonempty source or derivation. Never represent invented values as observations.",
+      "bar: 1–12 unique labels, 1–4 series; grouped bars use zero baseline.",
+      "line: 2–24 unique ordered labels, 1–4 series; equally spaced categories, not a continuous time axis.",
+      "donut: 2–7 unique labels, one series of nonnegative values with positive total.",
+      "histogram: one series of nonnegative integer counts (at most 16); bin_edges strictly increase and contain one more number than counts; no labels; bar area encodes counts using count/bin width.",
+      "heatmap: 1–12 unique labels, 1–6 series as rows; a shared linear color scale and numeric cell labels.",
+      "Every series has a unique label and exactly one value per category/bin. Optional thresholds apply only to bar and line; at most three.",
+      "gauge: min < max and min <= value <= max. metric: single value and label. formula: plain-text expression and variable definitions; no evaluation or markup.",
+      "Finite values between -1e12 and 1e12; nonzero absolute values at least 1e-9. Preserve numeric values, units, provenance and chart type during translation; translate labels and captions."
+    ],
+    "types": [
+      "chart",
+      "metric",
+      "gauge",
+      "formula"
+    ]
+  },
+  "diagrams": {
+    "architecture_objects": [
+      "service",
+      "database",
+      "load-balancer",
+      "cluster",
+      "replicas",
+      "queue",
+      "circuit-breaker"
+    ],
+    "automatic_layout": [
+      "cycle",
+      "loop",
+      "hierarchy",
+      "architecture"
+    ],
+    "contract": 1,
+    "rules": [
+      "cycle: 3–8 ordered nodes; the last points to the first; center is a label.",
+      "loop: 4–10 ordered nodes; split divides them into two groups of 2–5; labels name the lobes.",
+      "hierarchy: parent-to-child edges form one rooted tree, at most five levels.",
+      "architecture: contiguous layers starting at zero, at most four nodes per layer; edges are directed.",
+      "Architecture objects: cluster, replicas and queue require count (1–6); circuit-breaker requires state (open/closed). Other objects take neither. Use object or icon, not both.",
+      "Automatic diagrams use 1–3 lines of at most 24 characters per node. Preserve IDs, order, links and object parameters in translations."
+    ],
+    "types": [
+      "graph",
+      "cycle",
+      "loop",
+      "hierarchy",
+      "architecture"
+    ]
+  },
+  "placements": {
+    "diagram node": "icon",
+    "list/flow/levels item": "icon",
+    "table cell": "cell_icons: [{row,column,icons:[id],labels:[exact cell substring]}]; labels optional, pair each icon with its unique text",
+    "tile": "icon"
+  },
+  "registry_contract": 1,
+  "schema_version": 1,
+  "tile_types": [
+    "list",
+    "table",
+    "flow",
+    "levels",
+    "graph",
+    "cycle",
+    "loop",
+    "hierarchy",
+    "architecture",
+    "chart",
+    "metric",
+    "gauge",
+    "formula"
+  ],
+  "visual_version": "0.1.0"
+}

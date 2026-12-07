@@ -1,0 +1,23 @@
+'use strict';
+const fixtures = new Set(['devops','devops.ru','sre','sre.ru','diagram_fixture','chart_fixture']);
+let request = 0;
+async function preview() {
+  const name = document.querySelector('#fixture').value;
+  if (!fixtures.has(name)) return;
+  const current = ++request;
+  const status = document.querySelector('#status');
+  try {
+    const response = await fetch(`examples/${name}.json`);
+    if (!response.ok) throw new Error('Fixture unavailable');
+    const doc = await response.json();
+    if (current !== request) return;
+    document.querySelector('#title').textContent = doc.title;
+    document.querySelector('#subtitle').textContent = doc.subtitle;
+    document.querySelector('#tiles').innerHTML = doc.tiles.map((tile,index)=>NEONVisual.renderTile(tile,index)).join('');
+    status.textContent = `${doc.tiles.length} tiles · bundled fixture`;
+  } catch (error) {
+    if (current === request) status.textContent = 'Cannot render fixture: ' + error.message;
+  }
+}
+document.querySelector('#fixture').addEventListener('change',preview);
+preview();

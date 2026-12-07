@@ -1,0 +1,814 @@
+{
+  "schema_version": 1,
+  "id": "sre-approach--l10n--ru",
+  "title": "SRE (Site Reliability Engineering)",
+  "subtitle": "Инженерная практика обеспечения надёжности, доступности и устойчивого развития сервисов.",
+  "language": "ru",
+  "tags": [
+    "sre",
+    "site reliability engineering",
+    "надёжность",
+    "надежность",
+    "slo",
+    "sli",
+    "sla",
+    "error budget",
+    "observability",
+    "incident management",
+    "circuit breaker",
+    "devops",
+    "engineering",
+    "gitops"
+  ],
+  "sources": [
+    "SRE infographic (Russian-language reference; author not recorded). SLI thresholds are illustrative."
+  ],
+  "tiles": [
+    {
+      "id": "definition",
+      "title": "Что такое SRE?",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Дисциплина",
+          "body": "Дисциплина на стыке Software Engineering и Operations.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
+        },
+        {
+          "label": "Фокус",
+          "body": "Надёжность, доступность, производительность и эффективность.",
+          "tone": "cyan",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Метод",
+          "body": "Измеримые цели (SLO), автоматизация и данные для принятия решений.",
+          "tone": "cyan",
+          "icon": "lucide:target"
+        },
+        {
+          "label": "Риск",
+          "body": "Сбои неизбежны: управляем риском вместо стремления к нулю инцидентов.",
+          "tone": "amber",
+          "icon": "lucide:scale"
+        },
+        {
+          "label": "Истоки",
+          "body": "Google, 2003; книги Site Reliability Engineering (2016, 2018).",
+          "tone": "neutral",
+          "icon": "lucide:book-open"
+        }
+      ],
+      "icon": "lucide:settings"
+    },
+    {
+      "id": "comparison",
+      "title": "SRE, DevOps и Ops",
+      "span": 3,
+      "tone": "pink",
+      "type": "table",
+      "headers": [
+        "Подход",
+        "Фокус",
+        "Характеристика"
+      ],
+      "rows": [
+        [
+          "Ops",
+          "Стабильная работа и поддержка",
+          "Ручные процессы, реактивность (традиционная модель)"
+        ],
+        [
+          "DevOps",
+          "Сокращение цикла поставки",
+          "Культура, процессы, инструменты, общая ответственность"
+        ],
+        [
+          "SRE",
+          "Надёжность как инженерная задача",
+          "SLO, автоматизация, риск, error budget"
+        ]
+      ],
+      "icon": "lucide:scale",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:server"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:infinity"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:settings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "principles",
+      "title": "Ключевые принципы SRE",
+      "span": 3,
+      "tone": "blue",
+      "type": "list",
+      "items": [
+        {
+          "label": "Измеримость",
+          "body": "Надёжность измеряется через SLI и SLO.",
+          "tone": "blue",
+          "icon": "lucide:chart-no-axes-column"
+        },
+        {
+          "label": "Автоматизация",
+          "body": "Повторяющуюся работу автоматизировать.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
+        },
+        {
+          "label": "Риск",
+          "body": "Осознанный компромисс между надёжностью, скоростью и стоимостью.",
+          "tone": "amber",
+          "icon": "lucide:scale"
+        },
+        {
+          "label": "Принятие сбоев",
+          "body": "Проектировать для отказов и быстрого восстановления.",
+          "tone": "red",
+          "icon": "lucide:siren"
+        },
+        {
+          "label": "Ответственность",
+          "body": "Совместная работа с Dev и бизнесом.",
+          "tone": "green",
+          "icon": "lucide:users"
+        }
+      ],
+      "icon": "lucide:target"
+    },
+    {
+      "id": "practices",
+      "title": "Ключевые практики SRE",
+      "span": 3,
+      "tone": "green",
+      "type": "list",
+      "items": [
+        {
+          "label": "SLI / SLO / SLA",
+          "body": "Определение и контроль.",
+          "tone": "cyan",
+          "icon": "lucide:target"
+        },
+        {
+          "label": "Error budget",
+          "body": "Управление бюджетом ошибок и приоритетами изменений.",
+          "tone": "amber",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Observability",
+          "body": "Метрики, логи, трейсы.",
+          "tone": "blue",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Инциденты",
+          "body": "Реагирование на инциденты и postmortem без поиска виноватых.",
+          "tone": "red",
+          "icon": "lucide:siren"
+        },
+        {
+          "label": "Релизы",
+          "body": "Canary, blue/green, rollout.",
+          "tone": "pink",
+          "icon": "lucide:rocket"
+        },
+        {
+          "label": "Автоматизация",
+          "body": "IaC, GitOps, self-healing.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
+        },
+        {
+          "label": "Capacity",
+          "body": "Планирование ёмкости и затрат.",
+          "tone": "neutral",
+          "icon": "lucide:chart-no-axes-column"
+        },
+        {
+          "label": "Устойчивость",
+          "body": "Надёжный дизайн, chaos engineering.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        }
+      ],
+      "icon": "lucide:workflow"
+    },
+    {
+      "id": "service-levels",
+      "title": "SLI, SLO, SLA",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Термин",
+        "Смысл"
+      ],
+      "rows": [
+        [
+          "SLI · Service Level Indicator",
+          "Измеряемый показатель качества: доступность, latency, доля ошибок."
+        ],
+        [
+          "SLO · Service Level Objective",
+          "Целевое значение SLI, например ≥99,9% за 30 дней."
+        ],
+        [
+          "SLA · Service Level Agreement",
+          "Формальное обязательство перед пользователем: договор, штрафы, компенсации."
+        ]
+      ],
+      "icon": "lucide:gauge",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:activity"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:target"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:file-text"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "title": "Цикл надёжности",
+      "span": 4,
+      "tone": "cyan",
+      "icon": "lucide:refresh-cw",
+      "type": "cycle",
+      "nodes": [
+        {
+          "id": "slo",
+          "lines": [
+            "Цели SLO",
+            "Что значит надёжно"
+          ],
+          "tone": "pink",
+          "icon": "lucide:target"
+        },
+        {
+          "id": "sli",
+          "lines": [
+            "Измерить SLI",
+            "Сбор и анализ данных"
+          ],
+          "tone": "blue",
+          "icon": "lucide:chart-no-axes-column"
+        },
+        {
+          "id": "budget",
+          "lines": [
+            "Управлять риском",
+            "Error budget"
+          ],
+          "tone": "green",
+          "icon": "lucide:scale"
+        },
+        {
+          "id": "automate",
+          "lines": [
+            "Автоматизация",
+            "Устойчивость, масштаб"
+          ],
+          "tone": "amber",
+          "icon": "lucide:settings"
+        },
+        {
+          "id": "incidents",
+          "lines": [
+            "Реагировать",
+            "Восстановление"
+          ],
+          "tone": "red",
+          "icon": "lucide:siren"
+        },
+        {
+          "id": "improve",
+          "lines": [
+            "Улучшать",
+            "Устранять причины"
+          ],
+          "tone": "cyan",
+          "icon": "lucide:refresh-cw"
+        }
+      ],
+      "center": "SRE",
+      "caption": "Цели → данные → риск → автоматизация → восстановление → непрерывное улучшение."
+    },
+    {
+      "id": "error-budget",
+      "title": "Error Budget",
+      "span": 2,
+      "tone": "amber",
+      "icon": "lucide:gauge",
+      "type": "metric",
+      "value": 43.2,
+      "unit": "min",
+      "label": "Допустимый простой за 30 дней при SLO 99,9%",
+      "data_kind": "derived",
+      "source": "30 × 24 × 60 × (1 − 0.999) = 43.2; SLI доступности по времени.",
+      "caption": "Бюджет ошибок = 100% − SLO = 0,1%. Пока бюджет есть, допустимы изменения; при исчерпании — приоритет стабильности и пауза рискованных изменений."
+    },
+    {
+      "id": "budget-comparison",
+      "title": "Бюджет простоя при разных SLO",
+      "span": 3,
+      "tone": "amber",
+      "icon": "lucide:chart-no-axes-column",
+      "type": "chart",
+      "chart_type": "bar",
+      "labels": [
+        "99%",
+        "99.9%",
+        "99.99%"
+      ],
+      "series": [
+        {
+          "label": "Минуты",
+          "tone": "amber",
+          "values": [
+            432,
+            43.2,
+            4.32
+          ]
+        }
+      ],
+      "unit": "min",
+      "data_kind": "derived",
+      "source": "30 дней = 43 200 мин; 43 200 × (1 − SLO).",
+      "caption": "Для SLI доступности по времени. 99%: 7 ч 12 мин; 99,9%: 43,2 мин; 99,99%: 4,32 мин."
+    },
+    {
+      "id": "observability",
+      "title": "Наблюдаемость (Observability)",
+      "span": 2,
+      "tone": "blue",
+      "type": "list",
+      "items": [
+        {
+          "label": "Метрики",
+          "body": "Числовые показатели (Prometheus).",
+          "tone": "green",
+          "icon": "lucide:chart-no-axes-column"
+        },
+        {
+          "label": "Логи",
+          "body": "События и детали работы.",
+          "tone": "pink",
+          "icon": "lucide:file-text"
+        },
+        {
+          "label": "Трейсы",
+          "body": "Сквозной путь запроса (OpenTelemetry).",
+          "tone": "blue",
+          "icon": "lucide:workflow"
+        },
+        {
+          "label": "Контекст",
+          "body": "Correlation ID, метаданные, дашборды, алерты.",
+          "tone": "cyan",
+          "icon": "lucide:search"
+        }
+      ],
+      "icon": "lucide:activity"
+    },
+    {
+      "id": "responsibilities",
+      "title": "Области ответственности",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Платформа",
+          "body": "Kubernetes, VM, сервисы, инфраструктура.",
+          "tone": "blue",
+          "icon": "lucide:cloud"
+        },
+        {
+          "label": "Эксплуатация",
+          "body": "IaC (Terraform/Ansible), GitOps, CI/CD.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
+        },
+        {
+          "label": "Наблюдаемость",
+          "body": "Мониторинг, логи, трейсы, SLO.",
+          "tone": "blue",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Инциденты",
+          "body": "On-call, диагностика, восстановление, postmortem.",
+          "tone": "red",
+          "icon": "lucide:siren"
+        },
+        {
+          "label": "Ёмкость",
+          "body": "Планирование, масштабирование, оптимизация.",
+          "tone": "amber",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Стоимость",
+          "body": "SRE / FinOps: надёжность при разумных затратах.",
+          "tone": "green",
+          "icon": "lucide:scale"
+        }
+      ],
+      "icon": "lucide:layers"
+    },
+    {
+      "id": "incidents",
+      "title": "Инцидент-менеджмент",
+      "span": 4,
+      "tone": "red",
+      "type": "flow",
+      "items": [
+        {
+          "label": "Detect",
+          "body": "Алерт, сигнал мониторинга, пользователя или системы.",
+          "tone": "red",
+          "icon": "lucide:siren"
+        },
+        {
+          "label": "Triage",
+          "body": "Оценка влияния, severity, приоритет.",
+          "tone": "amber",
+          "icon": "lucide:search"
+        },
+        {
+          "label": "Mitigate",
+          "body": "Устранение причины или временный обход.",
+          "tone": "blue",
+          "icon": "lucide:settings"
+        },
+        {
+          "label": "Resolve",
+          "body": "Восстановление сервиса, проверка SLO.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Learn",
+          "body": "Postmortem, причины и меры против повторения.",
+          "tone": "pink",
+          "icon": "lucide:file-text"
+        }
+      ],
+      "icon": "lucide:siren"
+    },
+    {
+      "id": "reliable-operations",
+      "title": "Надёжная эксплуатация",
+      "span": 3,
+      "tone": "pink",
+      "type": "list",
+      "items": [
+        {
+          "label": "Релизы",
+          "body": "Canary, blue/green, rolling update, feature flags.",
+          "tone": "pink",
+          "icon": "lucide:rocket"
+        },
+        {
+          "label": "Устойчивость",
+          "body": "Retry, timeout, circuit breaker, bulkhead, rate limiting.",
+          "tone": "blue",
+          "icon": "lucide:network"
+        },
+        {
+          "label": "Тестирование отказов",
+          "body": "Chaos engineering (Chaos Mesh, Litmus).",
+          "tone": "amber",
+          "icon": "lucide:flask-conical"
+        },
+        {
+          "label": "Self-healing",
+          "body": "Health checks, liveness/readiness, рестарт, autoscaling.",
+          "tone": "cyan",
+          "icon": "lucide:refresh-cw"
+        },
+        {
+          "label": "HA",
+          "body": "Мультизональность, репликация, graceful degradation.",
+          "tone": "green",
+          "icon": "lucide:cloud"
+        }
+      ],
+      "icon": "lucide:shield-check"
+    },
+    {
+      "id": "toolchain",
+      "title": "Инструменты",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Область",
+        "Примеры"
+      ],
+      "rows": [
+        [
+          "Метрики",
+          "Prometheus, Grafana"
+        ],
+        [
+          "Логи",
+          "Fluent Bit, Loki"
+        ],
+        [
+          "Трейсы",
+          "OpenTelemetry, Jaeger"
+        ],
+        [
+          "Инциденты",
+          "PagerDuty, Opsgenie"
+        ],
+        [
+          "IaC",
+          "Terraform, Ansible"
+        ],
+        [
+          "Платформа",
+          "Kubernetes, Argo CD"
+        ]
+      ],
+      "icon": "lucide:package",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 1,
+          "icons": [
+            "brand:prometheus",
+            "brand:grafana"
+          ],
+          "labels": [
+            "Prometheus",
+            "Grafana"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 1,
+          "icons": [
+            "brand:fluentbit"
+          ],
+          "labels": [
+            "Fluent Bit"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 1,
+          "icons": [
+            "brand:opentelemetry",
+            "brand:jaeger"
+          ],
+          "labels": [
+            "OpenTelemetry",
+            "Jaeger"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "icons": [
+            "brand:pagerduty",
+            "brand:opsgenie"
+          ],
+          "labels": [
+            "PagerDuty",
+            "Opsgenie"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 1,
+          "icons": [
+            "brand:terraform",
+            "brand:ansible"
+          ],
+          "labels": [
+            "Terraform",
+            "Ansible"
+          ]
+        },
+        {
+          "row": 5,
+          "column": 1,
+          "icons": [
+            "brand:kubernetes",
+            "brand:argocd"
+          ],
+          "labels": [
+            "Kubernetes",
+            "Argo CD"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metrics",
+      "title": "Ключевые метрики (SLI)",
+      "span": 3,
+      "tone": "green",
+      "type": "table",
+      "headers": [
+        "Область",
+        "Пример SLI"
+      ],
+      "rows": [
+        [
+          "Доступность",
+          "Успешные запросы ≥99,9%"
+        ],
+        [
+          "Latency",
+          "p95/p99 ≤300 мс"
+        ],
+        [
+          "Ошибки",
+          "5xx ≤0,1%"
+        ],
+        [
+          "Throughput",
+          "RPS/TPS ≥10 000 req/s"
+        ],
+        [
+          "Задания",
+          "Успешные job ≥99,95%"
+        ]
+      ],
+      "icon": "lucide:chart-no-axes-column",
+      "cell_icons": [
+        {
+          "row": 0,
+          "column": 0,
+          "icons": [
+            "lucide:activity"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "icons": [
+            "lucide:gauge"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "icons": [
+            "lucide:siren"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "icons": [
+            "lucide:chart-no-axes-column"
+          ]
+        },
+        {
+          "row": 4,
+          "column": 0,
+          "icons": [
+            "lucide:workflow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "patterns",
+      "title": "Архитектурные паттерны",
+      "span": 3,
+      "tone": "blue",
+      "type": "list",
+      "items": [
+        {
+          "label": "Load balancing",
+          "body": "Распределение нагрузки между экземплярами.",
+          "tone": "cyan",
+          "icon": "lucide:network"
+        },
+        {
+          "label": "Replication / HA",
+          "body": "Избыточность и высокая доступность.",
+          "tone": "blue",
+          "icon": "lucide:server"
+        },
+        {
+          "label": "Sharding",
+          "body": "Разделение данных для масштабирования.",
+          "tone": "blue",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "Multi-AZ / Region",
+          "body": "Изоляция доменов отказа.",
+          "tone": "green",
+          "icon": "lucide:cloud"
+        },
+        {
+          "label": "Queues",
+          "body": "Развязка компонентов и асинхронная обработка.",
+          "tone": "pink",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Circuit breaker",
+          "body": "Ограничение каскадных отказов.",
+          "tone": "amber",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Caching",
+          "body": "Снижение задержки и нагрузки.",
+          "tone": "cyan",
+          "icon": "lucide:database"
+        }
+      ],
+      "icon": "lucide:network"
+    },
+    {
+      "id": "conclusions",
+      "title": "Ключевые выводы",
+      "span": 3,
+      "tone": "green",
+      "type": "list",
+      "items": [
+        {
+          "label": "Engineering",
+          "body": "SRE — инженерия надёжности, не просто эксплуатация.",
+          "tone": "cyan",
+          "icon": "lucide:settings"
+        },
+        {
+          "label": "SLO + error budget",
+          "body": "Измеримое управление риском.",
+          "tone": "amber",
+          "icon": "lucide:target"
+        },
+        {
+          "label": "Инциденты",
+          "body": "Важны быстрое восстановление и обучение.",
+          "tone": "red",
+          "icon": "lucide:refresh-cw"
+        },
+        {
+          "label": "Основа",
+          "body": "Автоматизация, observability, устойчивый дизайн.",
+          "tone": "blue",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Цель",
+          "body": "Надёжные, масштабируемые и экономически эффективные сервисы.",
+          "tone": "green",
+          "icon": "lucide:users"
+        }
+      ],
+      "icon": "lucide:book-open"
+    }
+  ],
+  "translation": {
+    "source_id": "sre-approach",
+    "source_digest": "5c79eac456568b9f30849f86087e0817ab3b6ab9e1821afe1738e7cf08bca412"
+  }
+}

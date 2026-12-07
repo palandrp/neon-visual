@@ -1,0 +1,20 @@
+PYTHON ?= python3
+export PYTHON
+.PHONY: test contracts preview browser-test
+contracts:
+	$(PYTHON) -m neon_visual.visual_assets.build
+	$(PYTHON) -m neon_visual.contracts
+
+test:
+	$(PYTHON) -m neon_visual.visual_assets.build --check
+	$(PYTHON) -m neon_visual.contracts --check
+	$(PYTHON) -m unittest discover -s tests -v
+	node tests/test_diagrams.js
+	node tests/test_charts.js
+	node tests/test_tile_dispatch.js
+
+browser-test:
+	$(PYTHON) tests/browser_smoke.py
+
+preview:
+	$(PYTHON) -m http.server 8097 --bind 127.0.0.1
