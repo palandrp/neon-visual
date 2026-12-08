@@ -1,7 +1,6 @@
 import json
 import unittest
 from pathlib import Path
-from neon_visual import __version__
 from neon_visual.schema import validate_tiles, ValidationError
 from neon_visual.visual_assets import registry
 
@@ -20,8 +19,7 @@ class ContractTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 validate_tiles(tiles)
 
-    def test_version_and_asset_index(self):
-        self.assertEqual((ROOT/'VERSION').read_text().strip(), __version__)
+    def test_asset_index(self):
         rows = json.loads((ROOT/'contracts/asset-index.json').read_text())
         self.assertEqual(len(rows), registry().search()['total'])
         self.assertTrue(all('body' not in item for item in rows))

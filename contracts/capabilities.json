@@ -109,5 +109,6 @@
     "gauge",
     "formula"
   ],
+  "visual_api": 1,
   "visual_version": "0.1.2"
 }

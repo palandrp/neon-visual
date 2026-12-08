@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from . import __version__
+from . import version_info
 from .schema import SCHEMA
 from .visual_composition import capabilities
 from .visual_assets.local import load_records
@@ -11,18 +11,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def exports():
+    info = version_info()
     caps = capabilities()
     # Transport discovery belongs to the consumer, not the visual engine.
     caps.pop('discovery', None)
     return {
         'visual.schema.json': SCHEMA,
         'compatibility.json': {
-            'visual_version': __version__, 'visual_schema_version': 1,
+            **info,
             'extraction': json.loads((ROOT / 'EXTRACTION.json').read_text())['source_version'],
             'consumer_integration': 'pending',
             'note': 'Standalone release; consumer integration must be verified separately.'
         },
-        'capabilities.json': {'visual_version': __version__, 'schema_version': 1, **caps},
+        'capabilities.json': {**caps, 'visual_version': info['visual_version'],
+                              'visual_api': info['visual_api'],
+                              'schema_version': info['visual_schema_version']},
         'asset-index.json': [
             {k: v for k, v in item.items() if k != 'body'}
             for item in sorted(load_records(), key=lambda v: v['id'])
