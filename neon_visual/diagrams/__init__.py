@@ -10,6 +10,10 @@ def validate(tile):
     def fail(reason):
         raise DiagramError(f"{tile['id']}: {reason}")
 
+    if kind == 'sequence':
+        _validate_sequence(tile, fail)
+        return
+
     nodes = {n['id']: n for n in tile['nodes']}
     if len(nodes) != len(tile['nodes']):
         fail('duplicate graph node')
@@ -65,3 +69,26 @@ def validate(tile):
                 fail('architecture node uses either object or icon')
             if ('count' in shape) != (shape['kind'] in ('cluster', 'replicas', 'queue')) or ('state' in shape) != (shape['kind'] == 'circuit-breaker'):
                 fail('invalid architecture object parameters')
+
+
+def _validate_sequence(tile, fail):
+    participants = {p['id'] for p in tile['participants']}
+    if len(participants) != len(tile['participants']):
+        fail('duplicate sequence participant id')
+    events = set()
+    for event in tile['messages']:
+        if event['id'] in events:
+            fail('duplicate sequence event id')
+        events.add(event['id'])
+        if event['from'] not in participants:
+            fail('unknown sequence sender or actor')
+        if event['kind'] == 'message':
+            if event.get('to') not in participants or event['to'] == event['from']:
+                fail('message requires a distinct known recipient')
+        elif any(field in event for field in ('to', 'channel', 'outcome')):
+            fail('local action must omit to, channel and outcome')
+    for item in (*tile['participants'], *tile['messages'], *([tile['status']] if 'status' in tile else [])):
+        if not item['label'].strip():
+            fail('sequence labels must not be blank')
+        if 'detail' in item and not item['detail'].strip():
+            fail('sequence details must not be blank when supplied')

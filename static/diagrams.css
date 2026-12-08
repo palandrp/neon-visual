@@ -28,3 +28,18 @@
 .ex-graph{min-width:360px;overflow:hidden}
 /* Large sheets scale vector artwork with its tile, not a fixed intrinsic size. */
 @media(min-width:2560px){.ex-diagram-svg:not(.ex-diagram-dense){width:100%}}
+
+/* Sequence lanes retain their intrinsic width; scroll the diagram, not the page. */
+.ex-sequence-scroll{width:100%;overflow-x:auto}
+.ex-sequence-svg{display:block;width:auto;height:auto;max-width:none;margin-inline:auto}
+.ex-sequence-svg text{text-anchor:middle;font:12px ui-monospace,"DejaVu Sans Mono",monospace;fill:var(--text)}
+.ex-sequence-svg .ex-sequence-label{font-weight:700;fill:var(--ex-accent)}
+.ex-sequence-svg .ex-sequence-detail{fill:var(--text)}
+.ex-sequence-lifeline{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4;opacity:.6}
+.ex-sequence-card{fill:#121d2b;stroke:var(--ex-accent);stroke-width:1.2}
+.ex-sequence-label-bg{fill:#101622;fill-opacity:.97}
+.ex-sequence-arrow,.ex-sequence-loss{fill:none;stroke:var(--ex-accent);stroke-width:1.8}
+.ex-sequence-arrowhead,.ex-sequence-action-anchor{fill:var(--ex-accent)}
+.ex-sequence-front{stroke-dasharray:6 4}
+.ex-sequence-svg .ex-asset-positioned{color:var(--ex-accent)}
+@media(max-width:1200px){.ex-type-sequence{grid-column:1/-1}}

@@ -10,11 +10,13 @@ test:
 	$(PYTHON) -m neon_visual.contracts --check
 	$(PYTHON) -m unittest discover -s tests -v
 	node tests/test_diagrams.js
+	node tests/test_sequence.js
 	node tests/test_charts.js
 	node tests/test_tile_dispatch.js
 
 browser-test:
 	$(PYTHON) tests/browser_smoke.py
+	$(PYTHON) tests/browser_sequence.py
 
 preview:
 	$(PYTHON) -m http.server 8097 --bind 127.0.0.1

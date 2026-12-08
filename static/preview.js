@@ -1,5 +1,5 @@
 'use strict';
-const fixtures = new Set(['devops','devops.ru','sre','sre.ru','diagram_fixture','chart_fixture']);
+const fixtures = new Set(['devops','devops.ru','sre','sre.ru','diagram_fixture','chart_fixture','sequence_tcp','sequence_tcp.ru','sequence_oauth','sequence_oauth.ru']);
 let request = 0;
 async function preview() {
   const name = document.querySelector('#fixture').value;

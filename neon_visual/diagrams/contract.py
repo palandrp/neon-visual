@@ -1,5 +1,5 @@
 """Diagram tile contracts. Geometry is a renderer concern except for legacy graph."""
-KINDS = ('graph', 'cycle', 'loop', 'hierarchy', 'architecture')
+KINDS = ('graph', 'cycle', 'loop', 'hierarchy', 'architecture', 'sequence')
 OBJECTS = ('service', 'database', 'load-balancer', 'cluster', 'replicas', 'queue', 'circuit-breaker')
 
 
@@ -34,12 +34,29 @@ def variants(base, slug, tone, asset_id):
                  'state': {'type': 'string', 'enum': ['open', 'closed']}}, ('count', 'state'))
     arch = obj({**node, 'layer': integer(0, 4), 'object': shape}, ('icon', 'object'))
     caption = text(300, 0)
+    def enum(*values):
+        return {'type': 'string', 'enum': list(values)}
+
+    participant = obj({'id': slug, 'label': text(48), 'tone': tone,
+                       'icon': asset_id, 'detail': text(120)}, ('icon', 'detail'))
+    message = obj({'id': slug, 'kind': enum('message', 'action'), 'from': slug,
+                   'to': slug, 'label': text(100), 'tone': tone,
+                   'detail': text(360), 'channel': enum('front-channel', 'direct'),
+                   'outcome': enum('delivered', 'lost')},
+                  ('to', 'detail', 'channel', 'outcome'))
+    status = obj({'label': text(100), 'tone': tone, 'detail': text(360)}, ('detail',))
+    sequence = obj({**base, 'type': {'const': 'sequence'},
+                    'participants': array(participant, 2, 6),
+                    'messages': array(message, 1, 24), 'caption': caption,
+                    'numbering': enum('steps', 'none'), 'status': status},
+                   ('icon', 'numbering', 'status'))
     return [
         tile('graph', nodes=array(legacy, 2, 14), edges=array(edge, 1, 24), caption=caption),
         tile('cycle', nodes=array(plain, 3, 8), center=text(24), caption=caption),
         tile('loop', nodes=array(plain, 4, 10), split=integer(2, 5), labels=array(text(24), 2, 2), caption=caption),
         tile('hierarchy', nodes=array(plain, 2, 14), edges=array(edge, 1, 13), caption=caption),
         tile('architecture', nodes=array(arch, 2, 14), edges=array(edge, 1, 24), caption=caption),
+        sequence,
     ]
 
 
@@ -52,5 +69,8 @@ def capabilities():
                 'hierarchy: parent-to-child edges form one rooted tree, at most five levels.',
                 'architecture: contiguous layers starting at zero, at most four nodes per layer; edges are directed.',
                 'Architecture objects: cluster, replicas and queue require count (1–6); circuit-breaker requires state (open/closed). Other objects take neither. Use object or icon, not both.',
-                'Automatic diagrams use 1–3 lines of at most 24 characters per node. Preserve IDs, order, links and object parameters in translations.',
+                'Node-based automatic diagrams use 1–3 lines of at most 24 characters per node. Preserve IDs, order, links and object parameters in translations.',
+                'sequence: 2–6 ordered participants, 1–24 ordered messages/actions, unique participant and event IDs; repeated endpoint pairs are allowed.',
+                'Sequence messages require distinct known from/to participants; actions have only from, no to, channel or outcome. Optional outcome is delivered (default) or lost; lost stops before destination. Optional channel is front-channel (dashed) or direct (solid).',
+                'Sequence numbering defaults to steps; none hides numbers. Optional terminal status is a label/tone/detail band. Translate labels/details/caption only; retain participant/message IDs, order, endpoints, icons, tones, kinds, channel, outcome and numbering.',
             ]}

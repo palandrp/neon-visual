@@ -103,7 +103,97 @@ function architecture(tile){
   });
   return {width,height,nodes,edges,centers:[],tracks:[]};
 }
-const layouts={cycle:circular,loop,hierarchy,architecture};
+// Sequence geometry uses native-size text and grows vertically, not glyph compression.
+// Conservative advances cover Latin/Cyrillic monospace and wider fallback glyphs.
+function sequenceLines(value, width) {
+  const lines=[];
+  let line='',used=0;
+  const advance=c=>/^[\x20-\x7e\u0400-\u052f]$/u.test(c)?8:16;
+  for(const word of String(value??'').trim().split(/\s+/u).filter(Boolean)){
+    const size=[...word].reduce((n,c)=>n+advance(c),0);
+    if(line && used+8+size>width){lines.push(line);line='';used=0;}
+    if(line){line+=' ';used+=8;}
+    for(const c of word){
+      const step=advance(c);
+      if(line && used+step>width){lines.push(line);line='';used=0;}
+      line+=c;used+=step;
+    }
+  }
+  if(line)lines.push(line);
+  return lines;
+}
+function sequence(tile){
+  const pitch=224, cardWidth=200, margin=112, lineHeight=16;
+  const width=2*margin+(tile.participants.length-1)*pitch;
+  const blocks=(label,detail,w)=>({labels:sequenceLines(label,w),details:sequenceLines(detail,w)});
+  const textHeight=b=>(b.labels.length+b.details.length)*lineHeight;
+  const participants=tile.participants.map((p,i)=>({
+    ...p,x:margin+i*pitch,y:6,w:cardWidth,
+    ...blocks(p.label,p.detail,cardWidth-24)
+  }));
+  // Keep all lifelines aligned below the tallest participant header.
+  const headerHeight=Math.max(...participants.map(p=>textHeight(p)+(p.icon?30:0)+18));
+  participants.forEach(p=>{p.h=headerHeight;});
+  const byId=new Map(participants.map(p=>[p.id,p]));
+  let cursor=headerHeight+14;
+  const messages=tile.messages.map((m,i)=>{
+    const fromX=byId.get(m.from).x;
+    const toX=m.kind==='message'?byId.get(m.to).x:fromX;
+    const local=m.kind==='action',lost=m.outcome==='lost';
+    const numbered=(tile.numbering==='none'?'':`${i+1}. `)+m.label;
+    const label=local?`${byId.get(m.from).label} · ${numbered}`:numbered;
+    const detail=[m.channel,m.detail].filter(Boolean).join(' · ');
+    // Long annotations may extend outside the arrow interval, but its endpoints
+    // always remain on the two original lifelines. Anchor actions explicitly.
+    const natural=8*Math.max([...label].length,[...detail].length)+24;
+    const w=Math.min(width-24,Math.max(local?cardWidth:Math.abs(toX-fromX)-24,Math.min(420,natural)));
+    const content=blocks(label,detail,w-20);
+    const h=textHeight(content)+(local?16:20);
+    const x=Math.max(w/2+12,Math.min(width-w/2-12,(fromX+toX)/2));
+    const result={...m,...content,x,y:cursor,w,h,fromX,toX,
+      lineY:cursor+h-5,endX:lost?fromX+(toX-fromX)*.72:toX};
+    cursor+=h+6;
+    return result;
+  });
+  const lifelineEnd=cursor;
+  const status=tile.status?{...tile.status,x:width/2,y:cursor+4,w:width-24,
+    ...blocks(tile.status.label,tile.status.detail,width-48)}:null;
+  if(status){status.h=textHeight(status)+16;cursor=status.y+status.h;}
+  return {width,height:cursor+8,participants,messages,lifelineEnd,status};
+}
+function sequenceHTML(tile,renderIcon){
+  const model=sequence(tile);
+  const line=(text,x,y,cls)=>`<text x="${x}" y="${y}" class="${cls}">${exEsc(text)}</text>`;
+  const text=(b,x,y)=>b.labels.map((s,i)=>line(s,x,y+i*16,'ex-sequence-label')).join('')+
+    b.details.map((s,i)=>line(s,x,y+(b.labels.length+i)*16,'ex-sequence-detail')).join('');
+  const group=(tone,body,cls)=>`<g class="${cls} ex-tone-${exTone(tone)}">${body}</g>`;
+  const rect=(b,cls)=>`<rect class="${cls}" x="${b.x-b.w/2}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6"/>`;
+  const lifelines=model.participants.map(p=>`<line class="ex-sequence-lifeline" x1="${p.x}" x2="${p.x}" y1="${p.y+p.h}" y2="${model.lifelineEnd}"/>`).join('');
+  const participants=model.participants.map(p=>group(p.tone,rect(p,'ex-sequence-card')+
+    (p.icon?renderIcon(p.icon,{x:p.x-10,y:p.y+7,size:20}):'')+
+    text(p,p.x,p.y+(p.icon?44:16)),'ex-sequence-participant')).join('');
+  const events=model.messages.map(m=>{
+    if(m.kind==='action')return group(m.tone,rect(m,'ex-sequence-card')+
+      text(m,m.x,m.y+15)+`<circle class="ex-sequence-action-anchor" cx="${m.fromX}" cy="${m.y+m.h}" r="3"/>`,'ex-sequence-action');
+    const lost=m.outcome==='lost',dir=Math.sign(m.toX-m.fromX),x=m.endX,y=m.lineY;
+    // Paint a small background behind the wrapped label so intermediate lifelines
+    // remain readable without intersecting the message text.
+    const backdrop=`<rect class="ex-sequence-label-bg" x="${m.x-m.w/2}" y="${m.y}" width="${m.w}" height="${m.h-8}" rx="3"/>`;
+    const cls=m.channel==='front-channel'?' ex-sequence-front':'';
+    const arrow=`<path class="ex-sequence-arrow${cls}" d="M${m.fromX} ${y}H${x}"/>`;
+    const end=lost?`<path class="ex-sequence-loss" d="M${x-5} ${y-5}l10 10m0 -10l-10 10"/>`:
+      `<path class="ex-sequence-arrowhead" d="M${x} ${y}l${-dir*9} -4v8Z"/>`;
+    return group(lost?'red':m.tone,backdrop+text(m,m.x,m.y+14)+arrow+end,'ex-sequence-message'+(lost?' ex-sequence-lost':''));
+  }).join('');
+  const status=model.status?group(model.status.tone,rect(model.status,'ex-sequence-card')+
+    text(model.status,model.status.x,model.status.y+15),'ex-sequence-status'):'';
+  const byId=new Map(tile.participants.map(p=>[p.id,p.label]));
+  const description=[...tile.participants.map(p=>[p.label,p.detail].filter(Boolean).join(': ')),
+    ...tile.messages.map((m,i)=>`${tile.numbering==='none'?'':`${i+1}. `}${byId.get(m.from)}${m.kind==='message'?` → ${byId.get(m.to)}`:' (local action)'}: ${m.label}${m.channel?` [${m.channel}]`:''}${m.outcome==='lost'?' [lost]':''}${m.detail?`: ${m.detail}`:''}`),
+    ...(tile.status?[[tile.status.label,tile.status.detail].filter(Boolean).join(': ')]:[]),tile.caption].filter(Boolean).join('; ');
+  return `<div class="ex-diagram-scroll ex-sequence-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-sequence-svg" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc>${lifelines}${participants}${events}${status}</svg></div>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
+}
+const layouts={cycle:circular,loop,hierarchy,architecture,sequence};
 function layout(tile){return Object.hasOwn(layouts,tile.type)?layouts[tile.type](tile):null;}
 function objectGlyph(shape,x,y){
   // Fixed viewBox, no external markup. Parameters are bounded by the DSL.
@@ -150,6 +240,7 @@ function automaticHTML(tile,renderIcon){
 }
 function render(tile,{renderIcon=()=>''}={}){
   if(tile.type==='graph')return graphHTML(tile,renderIcon);
+  if(tile.type==='sequence')return sequenceHTML(tile,renderIcon);
   return Object.hasOwn(layouts,tile.type)?automaticHTML(tile,renderIcon):'';
 }
 return Object.freeze({kinds:Object.freeze(['graph',...Object.keys(layouts)]),layout,render});

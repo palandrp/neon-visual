@@ -1,0 +1,20 @@
+[
+  {"name":"duplicate participant","path":["participants",1,"id"],"value":"client","error":"duplicate sequence participant"},
+  {"name":"duplicate event","path":["messages",1,"id"],"value":"syn","error":"duplicate sequence event"},
+  {"name":"unknown actor","path":["messages",0,"from"],"value":"missing","error":"unknown sequence sender"},
+  {"name":"unknown recipient","path":["messages",0,"to"],"value":"missing","error":"distinct known recipient"},
+  {"name":"self message","path":["messages",0,"to"],"value":"client","error":"distinct known recipient"},
+  {"name":"message missing to","path":["messages",0,"to"],"remove":true,"error":"distinct known recipient"},
+  {"name":"action with recipient","path":["messages",0,"kind"],"value":"action","error":"local action must omit"},
+  {"name":"unsupported channel","path":["messages",0,"channel"],"value":"external","error":"unsupported value"},
+  {"name":"unsupported outcome","path":["messages",0,"outcome"],"value":"maybe","error":"unsupported value"},
+  {"name":"unknown participant icon","path":["participants",0,"icon"],"value":"unknown:absent","error":"Unknown visual asset"},
+  {"name":"unknown markup field","path":["messages",0,"html"],"value":"<script>alert(1)</script>","error":"unknown fields"},
+  {"name":"explicit geometry rejected","path":["participants",0,"x"],"value":10,"error":"unknown fields"},
+  {"name":"blank label","path":["participants",0,"label"],"value":" ","error":"labels must not be blank"},
+  {"name":"blank detail","path":["messages",0,"detail"],"value":" ","error":"details must not be blank"},
+  {"name":"invalid numbering","path":["numbering"],"value":"roman","error":"unsupported value"},
+  {"name":"invalid status tone","path":["status","tone"],"value":"violet","error":"unsupported value"},
+  {"name":"missing participants","path":["participants"],"value":[],"error":"expected array"},
+  {"name":"missing events","path":["messages"],"value":[],"error":"expected array"}
+]

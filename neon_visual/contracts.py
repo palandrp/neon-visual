@@ -20,7 +20,7 @@ def exports():
             'visual_version': __version__, 'visual_schema_version': 1,
             'extraction': json.loads((ROOT / 'EXTRACTION.json').read_text())['source_version'],
             'consumer_integration': 'pending',
-            'note': 'Extraction baseline, not a claim of deployed consumer compatibility.'
+            'note': 'Standalone release; consumer integration must be verified separately.'
         },
         'capabilities.json': {'visual_version': __version__, 'schema_version': 1, **caps},
         'asset-index.json': [

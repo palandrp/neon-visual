@@ -54,7 +54,8 @@
       "cycle",
       "loop",
       "hierarchy",
-      "architecture"
+      "architecture",
+      "sequence"
     ],
     "contract": 1,
     "rules": [
@@ -63,19 +64,24 @@
       "hierarchy: parent-to-child edges form one rooted tree, at most five levels.",
       "architecture: contiguous layers starting at zero, at most four nodes per layer; edges are directed.",
       "Architecture objects: cluster, replicas and queue require count (1–6); circuit-breaker requires state (open/closed). Other objects take neither. Use object or icon, not both.",
-      "Automatic diagrams use 1–3 lines of at most 24 characters per node. Preserve IDs, order, links and object parameters in translations."
+      "Node-based automatic diagrams use 1–3 lines of at most 24 characters per node. Preserve IDs, order, links and object parameters in translations.",
+      "sequence: 2–6 ordered participants, 1–24 ordered messages/actions, unique participant and event IDs; repeated endpoint pairs are allowed.",
+      "Sequence messages require distinct known from/to participants; actions have only from, no to, channel or outcome. Optional outcome is delivered (default) or lost; lost stops before destination. Optional channel is front-channel (dashed) or direct (solid).",
+      "Sequence numbering defaults to steps; none hides numbers. Optional terminal status is a label/tone/detail band. Translate labels/details/caption only; retain participant/message IDs, order, endpoints, icons, tones, kinds, channel, outcome and numbering."
     ],
     "types": [
       "graph",
       "cycle",
       "loop",
       "hierarchy",
-      "architecture"
+      "architecture",
+      "sequence"
     ]
   },
   "placements": {
     "diagram node": "icon",
     "list/flow/levels item": "icon",
+    "sequence participant": "icon",
     "table cell": "cell_icons: [{row,column,icons:[id],labels:[exact cell substring]}]; labels optional, pair each icon with its unique text",
     "tile": "icon"
   },
@@ -91,10 +97,11 @@
     "loop",
     "hierarchy",
     "architecture",
+    "sequence",
     "chart",
     "metric",
     "gauge",
     "formula"
   ],
-  "visual_version": "0.1.0"
+  "visual_version": "0.1.1"
 }

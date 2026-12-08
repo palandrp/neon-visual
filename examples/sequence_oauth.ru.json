@@ -1,0 +1,275 @@
+{
+  "title": "OAuth 2.0 — диаграммы обмена",
+  "subtitle": "VIS-001: тестовые сценарии; не полный атлас.",
+  "tiles": [
+    {
+      "id": "authorization-code-pkce",
+      "title": "Authorization Code + PKCE · полный обмен",
+      "tone": "cyan",
+      "icon": "lucide:route",
+      "type": "sequence",
+      "span": 12,
+      "participants": [
+        {
+          "id": "owner",
+          "label": "Пользователь / браузер",
+          "tone": "cyan",
+          "icon": "lucide:user"
+        },
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Приложение"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "id": "api",
+          "label": "Сервер ресурсов (API)",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ],
+      "messages": [
+        {
+          "id": "pkce",
+          "kind": "action",
+          "from": "client",
+          "label": "1 · Генерация PKCE",
+          "tone": "pink",
+          "detail": "Создать случайный code_verifier; вычислить code_challenge методом S256."
+        },
+        {
+          "id": "authorize",
+          "kind": "message",
+          "from": "owner",
+          "to": "as",
+          "label": "2 · GET /authorize",
+          "tone": "cyan",
+          "detail": "response_type=code; client_id=…; redirect_uri=…; scope=…; state=…; code_challenge=…; code_challenge_method=S256.",
+          "channel": "front-channel"
+        },
+        {
+          "id": "consent",
+          "kind": "action",
+          "from": "as",
+          "label": "3 · Аутентификация и согласие",
+          "tone": "pink",
+          "detail": "Аутентифицировать пользователя, получить согласие на scope, выпустить короткоживущий одноразовый authorization code."
+        },
+        {
+          "id": "redirect",
+          "kind": "message",
+          "from": "as",
+          "to": "owner",
+          "label": "4a · 302 Redirect",
+          "tone": "blue",
+          "detail": "Location: redirect_uri?code=…&state=…",
+          "channel": "front-channel"
+        },
+        {
+          "id": "callback",
+          "kind": "message",
+          "from": "owner",
+          "to": "client",
+          "label": "4b · GET redirect_uri?code=…&state=…",
+          "tone": "blue",
+          "detail": "Браузер следует редиректу.",
+          "channel": "front-channel"
+        },
+        {
+          "id": "state",
+          "kind": "action",
+          "from": "client",
+          "label": "5 · Проверка state",
+          "tone": "green",
+          "detail": "Сопоставить state с исходным запросом для защиты от CSRF."
+        },
+        {
+          "id": "token",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "6 · POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=authorization_code; code=…; redirect_uri=…; code_verifier=…; аутентификация confidential client. RFC 6749: client_id при отсутствии аутентификации клиента.",
+          "channel": "direct"
+        },
+        {
+          "id": "validate",
+          "kind": "action",
+          "from": "as",
+          "label": "7 · Проверка и выпуск",
+          "tone": "pink",
+          "detail": "Проверить валидность, одноразовость и срок кода; вычислить challenge из code_verifier и сравнить. Выпустить access_token и опционально refresh_token."
+        },
+        {
+          "id": "tokens",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "8 · 200 OK",
+          "tone": "green",
+          "detail": "Ответ с токенами: {access_token, token_type, refresh_token?}.",
+          "channel": "direct"
+        },
+        {
+          "id": "resource",
+          "kind": "message",
+          "from": "client",
+          "to": "api",
+          "label": "9 · GET /api/resource",
+          "tone": "cyan",
+          "detail": "Authorization: Bearer <token>.",
+          "channel": "direct"
+        },
+        {
+          "id": "permissions",
+          "kind": "action",
+          "from": "api",
+          "label": "10 · Проверка токена и прав",
+          "tone": "blue",
+          "detail": "Проверить токен по подписи или через introspection; проверить scope; вернуть ресурс."
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "api",
+          "to": "client",
+          "label": "11 · 200 OK",
+          "tone": "green",
+          "detail": "Вернуть данные ресурса клиенту; клиент может показать их пользователю.",
+          "channel": "direct"
+        }
+      ],
+      "caption": "11 шагов исходника; шаг 4 разделён на 4a/4b для явного показа перенаправления через браузер. Локальные действия без сетевых стрелок. Direct — прямой HTTPS.",
+      "numbering": "none"
+    },
+    {
+      "id": "client-credentials",
+      "title": "Client Credentials — сервис-сервис",
+      "tone": "green",
+      "icon": "lucide:server",
+      "type": "sequence",
+      "span": 7,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Сервис"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "id": "api",
+          "label": "Сервер ресурсов (API)",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ],
+      "messages": [
+        {
+          "id": "token",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=client_credentials; client_id=…; client_secret=… (пример аутентификации клиента). Без пользователя.",
+          "channel": "direct"
+        },
+        {
+          "id": "token-result",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "200 OK",
+          "tone": "green",
+          "detail": "Ответ: {access_token, …}.",
+          "channel": "direct"
+        },
+        {
+          "id": "resource",
+          "kind": "message",
+          "from": "client",
+          "to": "api",
+          "label": "GET /api/resource",
+          "tone": "cyan",
+          "detail": "Authorization: Bearer <token>.",
+          "channel": "direct"
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "api",
+          "to": "client",
+          "label": "Ответ с ресурсом",
+          "tone": "green",
+          "detail": "Вернуть запрошенный ресурс сервису.",
+          "channel": "direct"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps"
+    },
+    {
+      "id": "refresh-flow",
+      "title": "Refresh Token — обновление",
+      "tone": "amber",
+      "icon": "lucide:refresh-cw",
+      "type": "sequence",
+      "span": 5,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Приложение"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "refresh",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=refresh_token; refresh_token=…. Получить новый access token без повторной аутентификации пользователя.",
+          "channel": "direct"
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "200 OK",
+          "tone": "green",
+          "detail": "Ответ: {access_token, refresh_token?, expires_in, …}. При ротации выдаётся новый refresh token; для public clients — ротация или sender-constrained refresh tokens (RFC 9700).",
+          "channel": "direct"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps"
+    }
+  ]
+}

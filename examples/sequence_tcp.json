@@ -1,0 +1,277 @@
+{
+  "title": "TCP — sequence diagrams",
+  "subtitle": "VIS-001 acceptance fixtures; not the full atlas.",
+  "tiles": [
+    {
+      "id": "handshake",
+      "title": "Connection establishment · 3-way handshake",
+      "tone": "blue",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Active open"
+        },
+        {
+          "id": "server",
+          "label": "Server",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Passive open; e.g. port 80"
+        }
+      ],
+      "messages": [
+        {
+          "id": "syn",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "SYN · Seq=x",
+          "tone": "blue"
+        },
+        {
+          "id": "syn-ack",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "SYN + ACK · Seq=y, Ack=x+1",
+          "tone": "green"
+        },
+        {
+          "id": "ack",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK · Ack=y+1",
+          "tone": "blue",
+          "detail": "Both sides know the initial sequence numbers."
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "ESTABLISHED",
+        "tone": "green",
+        "detail": "Data exchange can begin. ISN is a 32-bit pseudorandom initial sequence number; sequence numbers identify bytes in the stream."
+      }
+    },
+    {
+      "id": "loss-example",
+      "title": "Loss and retransmission · example",
+      "tone": "amber",
+      "icon": "lucide:repeat",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Sender",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Receiver",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "first",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=100",
+          "tone": "blue"
+        },
+        {
+          "id": "lost",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "red",
+          "detail": "Lost",
+          "outcome": "lost"
+        },
+        {
+          "id": "out-of-order",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=201, Len=100",
+          "tone": "blue",
+          "detail": "Out of order"
+        },
+        {
+          "id": "dup-ack-1",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Duplicate ACK"
+        },
+        {
+          "id": "dup-ack-2",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Duplicate ACK"
+        },
+        {
+          "id": "retransmit",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "pink",
+          "detail": "Retransmission"
+        },
+        {
+          "id": "cumulative-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=301",
+          "tone": "green",
+          "detail": "Bytes 1–300 received in order."
+        }
+      ],
+      "caption": "ACK=101 repeated (source draws 2 duplicate ACKs; not a complete fast retransmit trigger).",
+      "numbering": "steps"
+    },
+    {
+      "id": "window-example",
+      "title": "Data transfer and window ACK",
+      "tone": "cyan",
+      "icon": "lucide:package",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Sender",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Receiver",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "data-1",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-2",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-3",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=2001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "window-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=3001, rwnd=8192",
+          "tone": "green"
+        }
+      ],
+      "caption": "Earlier snapshot: 1–2000 acknowledged, 2001–3000 in flight, 3001–4000 eligible to send. ACK=3001 later acknowledges bytes 1–3000.",
+      "numbering": "steps"
+    },
+    {
+      "id": "close",
+      "title": "Orderly close · four-way exchange",
+      "tone": "green",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Active close"
+        },
+        {
+          "id": "server",
+          "label": "Server",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Passive close"
+        }
+      ],
+      "messages": [
+        {
+          "id": "fin-1",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "FIN",
+          "tone": "blue",
+          "detail": "Client initiates close."
+        },
+        {
+          "id": "ack-1",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "ACK",
+          "tone": "green"
+        },
+        {
+          "id": "fin-2",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "FIN",
+          "tone": "blue"
+        },
+        {
+          "id": "ack-2",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK",
+          "tone": "green"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "Client: TIME-WAIT",
+        "tone": "cyan",
+        "detail": "Wait 2 × MSL (Maximum Segment Lifetime; source example: 60–120 s); allows retransmitted FIN to be acknowledged and old delayed segments to expire before connection reuse."
+      }
+    }
+  ]
+}

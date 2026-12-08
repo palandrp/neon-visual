@@ -43,9 +43,8 @@ class AssetDSLTests(unittest.TestCase):
         from neon_visual.visual_assets import registry
         from neon_visual.schema import validate_tiles as validate
         root=Path(__file__).resolve().parents[1]/'examples'
-        for path in sorted(root.glob('*.json')):
-            if path.name.endswith('_fixture.json'): continue
-            doc=json.loads(path.read_text());validate(doc['tiles'])
+        for name in ('devops.json','devops.ru.json','sre.json','sre.ru.json'):
+            doc=json.loads((root/name).read_text());validate(doc['tiles'])
             table=next(t for t in doc['tiles'] if t['id'] in ('tools','toolchain'))
             mapped={label:ident for c in table['cell_icons']
                     for label,ident in zip(c['labels'],c['icons'])}

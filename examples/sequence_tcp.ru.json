@@ -1,0 +1,277 @@
+{
+  "title": "TCP — диаграммы обмена",
+  "subtitle": "VIS-001: тестовые сценарии; не полный атлас.",
+  "tiles": [
+    {
+      "id": "handshake",
+      "title": "Установка соединения · 3-way handshake",
+      "tone": "blue",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Клиент",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Активное открытие"
+        },
+        {
+          "id": "server",
+          "label": "Сервер",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Пассивное открытие; порт 80 (пример)"
+        }
+      ],
+      "messages": [
+        {
+          "id": "syn",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "SYN · Seq=x",
+          "tone": "blue"
+        },
+        {
+          "id": "syn-ack",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "SYN + ACK · Seq=y, Ack=x+1",
+          "tone": "green"
+        },
+        {
+          "id": "ack",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK · Ack=y+1",
+          "tone": "blue",
+          "detail": "Обе стороны знают начальные номера."
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "ESTABLISHED",
+        "tone": "green",
+        "detail": "Можно передавать данные. ISN — 32-битный псевдослучайный начальный номер; sequence numbers нумеруют байты потока."
+      }
+    },
+    {
+      "id": "loss-example",
+      "title": "Потеря и ретрансляция · пример",
+      "tone": "amber",
+      "icon": "lucide:repeat",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Отправитель",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Получатель",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "first",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=100",
+          "tone": "blue"
+        },
+        {
+          "id": "lost",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "red",
+          "detail": "Потерян",
+          "outcome": "lost"
+        },
+        {
+          "id": "out-of-order",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=201, Len=100",
+          "tone": "blue",
+          "detail": "Вне порядка"
+        },
+        {
+          "id": "dup-ack-1",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Дубликат ACK"
+        },
+        {
+          "id": "dup-ack-2",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Дубликат ACK"
+        },
+        {
+          "id": "retransmit",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "pink",
+          "detail": "Ретрансляция"
+        },
+        {
+          "id": "cumulative-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=301",
+          "tone": "green",
+          "detail": "Байты 1–300 получены по порядку."
+        }
+      ],
+      "caption": "ACK=101 повторяется (на листе 2 дубликата; это не полный триггер fast retransmit).",
+      "numbering": "steps"
+    },
+    {
+      "id": "window-example",
+      "title": "Передача данных и ACK окна",
+      "tone": "cyan",
+      "icon": "lucide:package",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Отправитель",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Получатель",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "data-1",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-2",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-3",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=2001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "window-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=3001, rwnd=8192",
+          "tone": "green"
+        }
+      ],
+      "caption": "Более ранний снимок: 1–2000 подтверждены; 2001–3000 в пути; 3001–4000 можно отправить. ACK=3001 подтверждает 1–3000 позднее.",
+      "numbering": "steps"
+    },
+    {
+      "id": "close",
+      "title": "Штатное закрытие · четыре сообщения",
+      "tone": "green",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 3,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Клиент",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Активное закрытие"
+        },
+        {
+          "id": "server",
+          "label": "Сервер",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Пассивное закрытие"
+        }
+      ],
+      "messages": [
+        {
+          "id": "fin-1",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "FIN",
+          "tone": "blue",
+          "detail": "Клиент начинает закрытие."
+        },
+        {
+          "id": "ack-1",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "ACK",
+          "tone": "green"
+        },
+        {
+          "id": "fin-2",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "FIN",
+          "tone": "blue"
+        },
+        {
+          "id": "ack-2",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK",
+          "tone": "green"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "Клиент: TIME-WAIT",
+        "tone": "cyan",
+        "detail": "Ожидание 2 × MSL (Maximum Segment Lifetime; пример на листе: 60–120 с); позволяет повторно подтвердить FIN и дождаться исчезновения старых сегментов до переиспользования соединения."
+      }
+    }
+  ]
+}
