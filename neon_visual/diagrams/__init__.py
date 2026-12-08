@@ -10,6 +10,10 @@ def validate(tile):
     def fail(reason):
         raise DiagramError(f"{tile['id']}: {reason}")
 
+    if kind == 'packet-header':
+        _validate_packet(tile, fail)
+        return
+
     if kind == 'sequence':
         _validate_sequence(tile, fail)
         return
@@ -92,3 +96,28 @@ def _validate_sequence(tile, fail):
             fail('sequence labels must not be blank')
         if 'detail' in item and not item['detail'].strip():
             fail('sequence details must not be blank when supplied')
+
+
+def _validate_packet(tile, fail):
+    row_bits = tile['row_bits']
+    if row_bits % 8:
+        fail('packet row_bits must be a multiple of 8')
+    fields = []
+    for index, row in enumerate(tile['rows'], 1):
+        if sum(field['bits'] for field in row) != row_bits:
+            fail(f'packet row {index} bit lengths must sum to row_bits')
+        fields.extend(row)
+    tail = tile.get('tail')
+    if tail is not None:
+        minimum, maximum, step = tail['min_bytes'], tail['max_bytes'], tail['step_bytes']
+        if minimum >= maximum or (maximum - minimum) % step:
+            fail('invalid packet tail byte range or step')
+        fields.append(tail)
+    if len(fields) > 99:
+        fail('packet header permits at most 99 fields including tail')
+    if len({field['id'] for field in fields}) != len(fields):
+        fail('duplicate packet field id')
+    for field in fields:
+        for key in ('label', 'short_label', 'detail'):
+            if key in field and not field[key].strip():
+                fail(f'packet {key} must not be blank')

@@ -82,7 +82,7 @@ class SequenceTests(unittest.TestCase):
 
     def test_discovery_additive(self):
         expected = ('list','table','flow','levels','graph','cycle','loop','hierarchy','architecture',
-                    'sequence','chart','metric','gauge','formula')
+                    'sequence','packet-header','chart','metric','gauge','formula')
         self.assertEqual(TILES.kinds, expected)
         caps = capabilities()
         self.assertEqual(caps['tile_types'], list(expected))

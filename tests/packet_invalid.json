@@ -1,0 +1,249 @@
+[
+  {
+    "name": "row not byte aligned",
+    "path": [
+      "row_bits"
+    ],
+    "error": "multiple of 8",
+    "value": 31
+  },
+  {
+    "name": "row width exceeds bound",
+    "path": [
+      "row_bits"
+    ],
+    "error": "integer out of range",
+    "value": 72
+  },
+  {
+    "name": "missing rows",
+    "path": [
+      "rows"
+    ],
+    "error": "missing fields",
+    "remove": true
+  },
+  {
+    "name": "empty rows",
+    "path": [
+      "rows"
+    ],
+    "error": "expected array",
+    "value": []
+  },
+  {
+    "name": "empty row",
+    "path": [
+      "rows",
+      0
+    ],
+    "error": "expected array",
+    "value": []
+  },
+  {
+    "name": "underfull row",
+    "path": [
+      "rows",
+      0,
+      0,
+      "bits"
+    ],
+    "error": "sum to row_bits",
+    "value": 15
+  },
+  {
+    "name": "overfull row",
+    "path": [
+      "rows",
+      0,
+      0,
+      "bits"
+    ],
+    "error": "sum to row_bits",
+    "value": 17
+  },
+  {
+    "name": "zero bits",
+    "path": [
+      "rows",
+      0,
+      0,
+      "bits"
+    ],
+    "error": "integer out of range",
+    "value": 0
+  },
+  {
+    "name": "boolean bits",
+    "path": [
+      "rows",
+      0,
+      0,
+      "bits"
+    ],
+    "error": "integer out of range",
+    "value": true
+  },
+  {
+    "name": "duplicate field ID",
+    "path": [
+      "rows",
+      0,
+      1,
+      "id"
+    ],
+    "error": "duplicate packet field id",
+    "value": "source-port"
+  },
+  {
+    "name": "duplicate tail ID",
+    "path": [
+      "tail",
+      "id"
+    ],
+    "error": "duplicate packet field id",
+    "value": "source-port"
+  },
+  {
+    "name": "blank label",
+    "path": [
+      "rows",
+      0,
+      0,
+      "label"
+    ],
+    "error": "must not be blank",
+    "value": " "
+  },
+  {
+    "name": "blank short label",
+    "path": [
+      "rows",
+      3,
+      0,
+      "short_label"
+    ],
+    "error": "must not be blank",
+    "value": " "
+  },
+  {
+    "name": "blank detail",
+    "path": [
+      "rows",
+      0,
+      0,
+      "detail"
+    ],
+    "error": "must not be blank",
+    "value": " "
+  },
+  {
+    "name": "oversize label",
+    "path": [
+      "rows",
+      0,
+      0,
+      "label"
+    ],
+    "error": "invalid length",
+    "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+    "name": "oversize detail",
+    "path": [
+      "rows",
+      0,
+      0,
+      "detail"
+    ],
+    "error": "invalid length",
+    "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+    "name": "invalid tail equal",
+    "path": [
+      "tail",
+      "min_bytes"
+    ],
+    "error": "tail byte range",
+    "value": 40
+  },
+  {
+    "name": "invalid tail reversed",
+    "path": [
+      "tail",
+      "min_bytes"
+    ],
+    "error": "tail byte range",
+    "value": 41
+  },
+  {
+    "name": "invalid tail step",
+    "path": [
+      "tail",
+      "step_bytes"
+    ],
+    "error": "tail byte range",
+    "value": 3
+  },
+  {
+    "name": "zero tail step",
+    "path": [
+      "tail",
+      "step_bytes"
+    ],
+    "error": "integer out of range",
+    "value": 0
+  },
+  {
+    "name": "tail exceeds bound",
+    "path": [
+      "tail",
+      "max_bytes"
+    ],
+    "error": "integer out of range",
+    "value": 4097
+  },
+  {
+    "name": "tail cannot declare bit length",
+    "path": [
+      "tail",
+      "bits"
+    ],
+    "error": "unknown fields",
+    "value": 32
+  },
+  {
+    "name": "field cannot declare geometry",
+    "path": [
+      "rows",
+      0,
+      0,
+      "x"
+    ],
+    "error": "unknown fields",
+    "value": 10
+  },
+  {
+    "name": "field cannot declare HTML",
+    "path": [
+      "rows",
+      0,
+      0,
+      "html"
+    ],
+    "error": "unknown fields",
+    "value": "<svg/>"
+  },
+  {
+    "name": "unknown tone",
+    "path": [
+      "rows",
+      0,
+      0,
+      "tone"
+    ],
+    "error": "unsupported value",
+    "value": "orange"
+  }
+]

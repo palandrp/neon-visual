@@ -43,3 +43,20 @@
 .ex-sequence-front{stroke-dasharray:6 4}
 .ex-sequence-svg .ex-asset-positioned{color:var(--ex-accent)}
 @media(max-width:1200px){.ex-type-sequence{grid-column:1/-1}}
+
+/* Packet rows use proportional bit widths; only the diagram region may scroll. */
+.ex-packet-summary{color:var(--ex-accent);font-weight:700;margin-bottom:4px}
+.ex-packet-scroll{width:100%;overflow-x:auto}
+.ex-packet-svg{display:block;width:auto;height:auto;max-width:none;margin-inline:auto}
+.ex-packet-svg text{text-anchor:middle;font:12px ui-monospace,"DejaVu Sans Mono",monospace;fill:var(--text)}
+.ex-packet-svg .ex-packet-label{font-weight:700}
+.ex-packet-svg .ex-packet-size,.ex-packet-svg .ex-packet-tick{fill:var(--muted)}
+.ex-packet-tick-mark{stroke:var(--muted);stroke-width:1}
+.ex-packet-field rect,.ex-packet-tail rect{fill:color-mix(in srgb,var(--ex-accent) 14%,#101622);stroke:var(--ex-accent);stroke-width:1}
+.ex-packet-tail rect{stroke-dasharray:5 3}
+.ex-packet-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 12px;list-style:none;padding:0;margin:6px 0 0}
+.ex-packet-legend li{min-width:0;overflow-wrap:anywhere;border-inline-start:2px solid var(--ex-accent);padding-inline-start:6px}
+.ex-packet-legend strong{color:var(--ex-accent)}
+.ex-packet-offset{color:var(--muted);margin-inline-start:.5em;white-space:normal}
+.ex-packet-detail{display:block;color:var(--text)}
+@media(max-width:1200px){.ex-type-packet-header{grid-column:1/-1}}

@@ -1,0 +1,151 @@
+{
+  "title": "Packet headers",
+  "subtitle": "VIS-002 fixtures: TCP source layout and fixed UDP header.",
+  "tiles": [
+    {
+      "id": "tcp-header",
+      "type": "packet-header",
+      "title": "TCP header · historical NS layout",
+      "span": 6,
+      "tone": "cyan",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "source-port",
+            "bits": 16,
+            "label": "Source Port",
+            "tone": "blue",
+            "detail": "Source transport port."
+          },
+          {
+            "id": "destination-port",
+            "bits": 16,
+            "label": "Destination Port",
+            "tone": "blue",
+            "detail": "Destination transport port."
+          }
+        ],
+        [
+          {
+            "id": "sequence-number",
+            "bits": 32,
+            "label": "Sequence Number",
+            "tone": "cyan",
+            "detail": "Byte sequence number (ISN when SYN is set)."
+          }
+        ],
+        [
+          {
+            "id": "ack-number",
+            "bits": 32,
+            "label": "Acknowledgment Number",
+            "tone": "cyan",
+            "detail": "Next expected byte when ACK is set."
+          }
+        ],
+        [
+          {
+            "id": "data-offset",
+            "bits": 4,
+            "label": "Data Offset",
+            "tone": "green",
+            "detail": "Header length in 32-bit words.",
+            "short_label": "DOFF"
+          },
+          {
+            "id": "reserved",
+            "bits": 3,
+            "label": "Reserved",
+            "tone": "neutral",
+            "detail": "Reserved bits in the historical source layout.",
+            "short_label": "Rsv"
+          },
+          {
+            "id": "flags",
+            "bits": 9,
+            "label": "Flags",
+            "tone": "pink",
+            "detail": "Historical source layout includes NS; SYN, ACK, FIN, RST, PSH, URG, ECE, CWR are the other eight bits."
+          },
+          {
+            "id": "window-size",
+            "bits": 16,
+            "label": "Window Size",
+            "tone": "green",
+            "detail": "Advertised receive window (before any negotiated scaling)."
+          }
+        ],
+        [
+          {
+            "id": "checksum",
+            "bits": 16,
+            "label": "Checksum",
+            "tone": "blue",
+            "detail": "Integrity check over TCP segment and IP pseudo-header."
+          },
+          {
+            "id": "urgent-pointer",
+            "bits": 16,
+            "label": "Urgent Pointer",
+            "tone": "blue",
+            "detail": "Urgent data pointer, significant when URG is set."
+          }
+        ]
+      ],
+      "tail": {
+        "id": "options",
+        "label": "Options and padding",
+        "tone": "amber",
+        "min_bytes": 0,
+        "max_bytes": 40,
+        "step_bytes": 4,
+        "detail": "MSS, Window Scale, SACK Permitted, Timestamps and other options; padding aligns the header to a 32-bit boundary."
+      },
+      "caption": "Source uses 3 reserved bits and 9 flags including historical NS. Fixed header: 20 B; maximum: 60 B. Bit numbers are zero-based within each row. The dashed options block is schematic."
+    },
+    {
+      "id": "udp-header",
+      "type": "packet-header",
+      "title": "UDP header · fixed length",
+      "span": 6,
+      "tone": "blue",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "udp-source-port",
+            "bits": 16,
+            "label": "Source Port",
+            "tone": "blue",
+            "detail": "Source transport port."
+          },
+          {
+            "id": "udp-destination-port",
+            "bits": 16,
+            "label": "Destination Port",
+            "tone": "blue",
+            "detail": "Destination transport port."
+          }
+        ],
+        [
+          {
+            "id": "length",
+            "bits": 16,
+            "label": "Length",
+            "tone": "cyan",
+            "detail": "UDP header and payload length in bytes."
+          },
+          {
+            "id": "udp-checksum",
+            "bits": 16,
+            "label": "Checksum",
+            "tone": "green",
+            "detail": "Checksum over the UDP datagram and IP pseudo-header."
+          }
+        ]
+      ],
+      "caption": "Generic fixed-length header fixture: 8 bytes."
+    }
+  ]
+}

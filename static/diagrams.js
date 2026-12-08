@@ -193,7 +193,52 @@ function sequenceHTML(tile,renderIcon){
     ...(tile.status?[[tile.status.label,tile.status.detail].filter(Boolean).join(': ')]:[]),tile.caption].filter(Boolean).join('; ');
   return `<div class="ex-diagram-scroll ex-sequence-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-sequence-svg" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc>${lifelines}${participants}${events}${status}</svg></div>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
 }
-const layouts={cycle:circular,loop,hierarchy,architecture,sequence};
+// Fixed fields share one bit pitch. The variable tail is not drawn to byte scale.
+function packetHeader(tile){
+  const margin=8, pitch=Math.max(18,Math.ceil(320/tile.row_bits)), rowHeight=40, top=26;
+  const contentWidth=tile.row_bits*pitch, width=contentWidth+2*margin;
+  let key=0;
+  const rows=tile.rows.map((row,index)=>{
+    let bit=0;
+    return row.map(field=>{
+      const item={...field,key:++key,row:index+1,startBit:bit,endBit:bit+field.bits-1,
+                  x:margin+bit*pitch,y:top+index*rowHeight,w:field.bits*pitch,h:rowHeight};
+      bit+=field.bits;
+      return item;
+    });
+  });
+  const fixedBytes=tile.row_bits*rows.length/8;
+  const tail=tile.tail?{...tile.tail,key:++key,x:margin,y:top+rows.length*rowHeight+6,w:contentWidth,h:40}:null;
+  const minBytes=fixedBytes+(tail?.min_bytes??0),maxBytes=fixedBytes+(tail?.max_bytes??0);
+  const ticks=Array.from({length:tile.row_bits},(_,bit)=>bit).filter(bit=>bit%8===0||bit===tile.row_bits-1)
+    .map(bit=>({bit,x:margin+(bit+.5)*pitch}));
+  const height=tail?tail.y+tail.h+margin:top+rows.length*rowHeight+margin;
+  return {width,height,pitch,rows,tail,ticks,fixedBytes,minBytes,maxBytes};
+}
+function packetHTML(tile){
+  const model=packetHeader(tile);
+  // Conservative monospace advance; unfit text is kept in the visible legend.
+  const fits=(value,available)=>[...value].reduce((n,c)=>n+(/^[\x20-\x7e\u0400-\u052f]$/u.test(c)?8:16),0)<=available;
+  const text=(value,x,y,cls)=>`<text class="${cls}" x="${x}" y="${y}">${exEsc(value)}</text>`;
+  const ruler=model.ticks.map(t=>text(t.bit,t.x,14,'ex-packet-tick')+`<path class="ex-packet-tick-mark" d="M${t.x} 18v6"/>`).join('');
+  const fields=model.rows.flat();
+  const cells=fields.map(f=>{
+    const full=`${f.key}. ${f.label}`, short=f.short_label?`${f.key}. ${f.short_label}`:'';
+    const label=fits(full,f.w-6)?full:short&&fits(short,f.w-6)?short:String(f.key);
+    const size=`${f.bits} b`, showSize=fits(size,f.w-6), cx=f.x+f.w/2;
+    return `<g class="ex-packet-field ex-tone-${exTone(f.tone)}"><rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}"/>${text(label,cx,f.y+(showSize?16:24),'ex-packet-label')}${showSize?text(size,cx,f.y+31,'ex-packet-size'):''}</g>`;
+  }).join('');
+  const tail=model.tail;
+  const range=tail?`${tail.min_bytes}–${tail.max_bytes} B (Δ ${tail.step_bytes} B)`:'';
+  const tailLabel=tail?`${tail.key}. ${tail.label}`:'';
+  const variable=tail?`<g class="ex-packet-tail ex-tone-${exTone(tail.tone)}"><rect x="${tail.x}" y="${tail.y}" width="${tail.w}" height="${tail.h}" rx="3"/>${text(fits(tailLabel,tail.w-8)?tailLabel:String(tail.key),tail.x+tail.w/2,tail.y+16,'ex-packet-label')}${text(range,tail.x+tail.w/2,tail.y+32,'ex-packet-size')}</g>`:'';
+  const summary=tail?`${model.fixedBytes} B + ${tail.min_bytes}–${tail.max_bytes} B = ${model.minBytes}–${model.maxBytes} B`:`${model.fixedBytes} B`;
+  const bitRange=f=>`R${f.row} · ${f.startBit===f.endBit?f.startBit:`${f.startBit}–${f.endBit}`} · ${f.bits} b`;
+  const legend=(f,location)=>`<li class="ex-tone-${exTone(f.tone)}"><strong>${f.key}. ${exEsc(f.label)}</strong><span class="ex-packet-offset">${exEsc(location)}</span>${f.detail?`<span class="ex-packet-detail">${exEsc(f.detail)}</span>`:''}</li>`;
+  const description=[summary,...fields.map(f=>`${f.key}. ${f.label} (${bitRange(f)})${f.detail?`: ${f.detail}`:''}`),...(tail?[`${tail.key}. ${tail.label} (${range})${tail.detail?`: ${tail.detail}`:''}`]:[]),tile.caption].filter(Boolean).join('; ');
+  return `<div class="ex-packet-summary">${exEsc(summary)}</div><div class="ex-diagram-scroll ex-packet-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-packet-svg" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc>${ruler}${cells}${variable}</svg></div><ol class="ex-packet-legend">${fields.map(f=>legend(f,bitRange(f))).join('')}${tail?legend(tail,range):''}</ol>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
+}
+const layouts={cycle:circular,loop,hierarchy,architecture,sequence,'packet-header':packetHeader};
 function layout(tile){return Object.hasOwn(layouts,tile.type)?layouts[tile.type](tile):null;}
 function objectGlyph(shape,x,y){
   // Fixed viewBox, no external markup. Parameters are bounded by the DSL.
@@ -241,6 +286,7 @@ function automaticHTML(tile,renderIcon){
 function render(tile,{renderIcon=()=>''}={}){
   if(tile.type==='graph')return graphHTML(tile,renderIcon);
   if(tile.type==='sequence')return sequenceHTML(tile,renderIcon);
+  if(tile.type==='packet-header')return packetHTML(tile);
   return Object.hasOwn(layouts,tile.type)?automaticHTML(tile,renderIcon):'';
 }
 return Object.freeze({kinds:Object.freeze(['graph',...Object.keys(layouts)]),layout,render});

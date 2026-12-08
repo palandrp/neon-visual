@@ -1,0 +1,151 @@
+{
+  "title": "Заголовки протоколов",
+  "subtitle": "Примеры VIS-002: исходный формат TCP и фиксированный заголовок UDP.",
+  "tiles": [
+    {
+      "id": "tcp-header",
+      "type": "packet-header",
+      "title": "Заголовок TCP · исторический формат NS",
+      "span": 6,
+      "tone": "cyan",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "source-port",
+            "bits": 16,
+            "label": "Порт источника",
+            "tone": "blue",
+            "detail": "Транспортный порт отправителя."
+          },
+          {
+            "id": "destination-port",
+            "bits": 16,
+            "label": "Порт назначения",
+            "tone": "blue",
+            "detail": "Транспортный порт получателя."
+          }
+        ],
+        [
+          {
+            "id": "sequence-number",
+            "bits": 32,
+            "label": "Sequence Number",
+            "tone": "cyan",
+            "detail": "Порядковый номер байта (ISN при установленном SYN)."
+          }
+        ],
+        [
+          {
+            "id": "ack-number",
+            "bits": 32,
+            "label": "Acknowledgment Number",
+            "tone": "cyan",
+            "detail": "Следующий ожидаемый байт при установленном ACK."
+          }
+        ],
+        [
+          {
+            "id": "data-offset",
+            "bits": 4,
+            "label": "Data Offset",
+            "tone": "green",
+            "detail": "Длина заголовка в 32-битных словах.",
+            "short_label": "DOFF"
+          },
+          {
+            "id": "reserved",
+            "bits": 3,
+            "label": "Reserved",
+            "tone": "neutral",
+            "detail": "Зарезервированные биты в историческом формате исходника.",
+            "short_label": "Rsv"
+          },
+          {
+            "id": "flags",
+            "bits": 9,
+            "label": "Флаги",
+            "tone": "pink",
+            "detail": "Исторический формат включает NS; остальные восемь битов — SYN, ACK, FIN, RST, PSH, URG, ECE, CWR."
+          },
+          {
+            "id": "window-size",
+            "bits": 16,
+            "label": "Размер окна",
+            "tone": "green",
+            "detail": "Объявленное окно приёма (до применения согласованного масштабирования)."
+          }
+        ],
+        [
+          {
+            "id": "checksum",
+            "bits": 16,
+            "label": "Контрольная сумма",
+            "tone": "blue",
+            "detail": "Контроль целостности TCP-сегмента и псевдозаголовка IP."
+          },
+          {
+            "id": "urgent-pointer",
+            "bits": 16,
+            "label": "Urgent Pointer",
+            "tone": "blue",
+            "detail": "Указатель срочных данных, значим при установленном URG."
+          }
+        ]
+      ],
+      "tail": {
+        "id": "options",
+        "label": "Опции и заполнение",
+        "tone": "amber",
+        "min_bytes": 0,
+        "max_bytes": 40,
+        "step_bytes": 4,
+        "detail": "MSS, Window Scale, SACK Permitted, Timestamps и другие опции; заполнение выравнивает заголовок по границе 32 бит."
+      },
+      "caption": "В исходнике 3 зарезервированных бита и 9 флагов, включая исторический NS. Фиксированный заголовок: 20 Б; максимум: 60 Б. Биты нумеруются с нуля внутри строки. Пунктирный блок опций схематичен."
+    },
+    {
+      "id": "udp-header",
+      "type": "packet-header",
+      "title": "Заголовок UDP · фиксированная длина",
+      "span": 6,
+      "tone": "blue",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "udp-source-port",
+            "bits": 16,
+            "label": "Порт источника",
+            "tone": "blue",
+            "detail": "Транспортный порт отправителя."
+          },
+          {
+            "id": "udp-destination-port",
+            "bits": 16,
+            "label": "Порт назначения",
+            "tone": "blue",
+            "detail": "Транспортный порт получателя."
+          }
+        ],
+        [
+          {
+            "id": "length",
+            "bits": 16,
+            "label": "Длина",
+            "tone": "cyan",
+            "detail": "Длина заголовка и данных UDP в байтах."
+          },
+          {
+            "id": "udp-checksum",
+            "bits": 16,
+            "label": "Контрольная сумма",
+            "tone": "green",
+            "detail": "Контрольная сумма UDP-датаграммы и псевдозаголовка IP."
+          }
+        ]
+      ],
+      "caption": "Пример заголовка фиксированной длины: 8 байт."
+    }
+  ]
+}

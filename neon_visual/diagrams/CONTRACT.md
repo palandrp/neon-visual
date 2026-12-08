@@ -13,7 +13,7 @@ field validation and registered asset membership.
 | `diagrams.validate(tile)` | Check semantic invariants after structural validation; raise `DiagramError` on failure; ignore unrelated tile types |
 | `diagrams.capabilities()` | JSON-compatible discovery metadata and semantic rules |
 | `NEONDiagrams.kinds` | Immutable list of owned tile types |
-| `NEONDiagrams.layout(tile)` | Deterministic JSON-compatible geometry for a validated automatic tile (node-based or sequence model); `null` otherwise |
+| `NEONDiagrams.layout(tile)` | Deterministic JSON-compatible geometry for a validated automatic tile (node-based, sequence or packet model); `null` otherwise |
 | `NEONDiagrams.render(tile, {renderIcon})` | SVG and accessible description as HTML markup; empty string for unsupported types |
 
 The browser port accepts an injected trusted icon provider with the signature
@@ -36,6 +36,7 @@ diagrams require `id`, `lines` and `tone` per node; `icon` is optional. Legacy
 | `hierarchy` | `nodes`, `edges` | 2–14 nodes, one rooted tree, maximum five levels |
 | `architecture` | `nodes`, `edges`; node `layer`, optional `object` | 2–14 nodes; layers 0–4, contiguous; maximum four nodes per layer |
 | `sequence` | `participants`, `messages`, optional `numbering`, `status` | 2–6 participants; 1–24 ordered events |
+| `packet-header` | `row_bits`, `rows`, optional `tail` | 8–64 bits per row; 1–16 rows; up to 99 fields including tail |
 
 Node-based automatic diagrams have 1–3 lines per node, up to 24 characters each.
 Edges use `{from,to}` referencing distinct node IDs; duplicates are rejected. Tree edges
@@ -116,6 +117,54 @@ labels, details and captions; preserve protocol fields and values. The fixture
 gallery includes TCP and OAuth scenarios in EN/RU. OAuth redirect step 4 is split
 into 4a/4b; the other original step numbers are retained as label text.
 
+## Packet headers (VIS-002, Visual 0.1.2)
+
+`row_bits` is a multiple of eight between 8 and 64. `rows` contains 1–16
+ordered arrays of 1–16 fixed fields. Each field has `id`, `bits` (1–64),
+`label` (1–80 characters), `tone`, optional `short_label` (1–16), and optional
+`detail` (1–240). Each row must sum to `row_bits`. IDs are unique across all
+rows and the optional tail; at most 99 fields in total. Labels and supplied
+short labels and details must not be blank.
+
+The optional `tail` follows all fixed rows. It has `id`, `label`, `tone`,
+`min_bytes` (0–4096), `max_bytes` (1–4096), `step_bytes` (1–4096), and optional
+`detail`. The maximum must exceed the minimum, and their difference must be a
+multiple of the step. Permitted lengths are `min_bytes + n * step_bytes`,
+including both endpoints. Omit `tail` for a fixed-length header. The dashed
+full-width tail is schematic and does not consume a fixed row or imply scale.
+
+```json
+{
+  "type": "packet-header", "id": "example-header", "title": "Example header",
+  "span": 6, "tone": "cyan", "row_bits": 16, "caption": "",
+  "rows": [
+    [
+      {"id": "kind", "bits": 4, "label": "Type", "tone": "blue"},
+      {"id": "length", "bits": 12, "label": "Length", "tone": "green"}
+    ]
+  ],
+  "tail": {"id": "options", "label": "Options", "tone": "amber",
+           "min_bytes": 0, "max_bytes": 8, "step_bytes": 2}
+}
+```
+
+`NEONDiagrams.layout(tile)` returns `{width,height,pitch,rows,tail,ticks,
+fixedBytes,minBytes,maxBytes}`. Fixed rectangles have width `bits * pitch` and
+no gaps. `startBit` and `endBit` are inclusive, zero-based offsets within each
+row; `row` and the numbered legend key are one-based. The ruler indicates bit
+positions, not byte order or endianness. Fixed size is `row_bits * rows.length / 8`;
+minimum and maximum sizes include the tail bounds. Labels that cannot fit use
+an optional short label or a numbered legend reference. All field labels, bit
+ranges and details remain visible in the adjacent legend. Internal horizontal
+scroll preserves the native diagram text size on narrow tiles; use a wider span
+for 32- or 64-bit rows. The variable tail has no bit position or fixed bit width.
+
+For translations preserve row and field order, IDs, bit lengths, row width,
+tail bounds and step, tones and icon. Translate title, labels, short labels,
+details and caption. The TCP fixture retains the source's historical 3 reserved
+bits / 9 flags including NS; it is not the only TCP header convention. UDP is a
+fixed-length fixture. Neither case introduces protocol-specific renderer code.
+
 ## Tests
 
 ```sh
@@ -124,9 +173,12 @@ node tests/test_diagrams.js
 python3 -m unittest discover -s tests -p test_sequence.py -v
 node tests/test_sequence.js
 python3 tests/browser_sequence.py
+python3 -m unittest discover -s tests -p test_packet.py -v
+node tests/test_packet.js
+python3 tests/browser_packet.py
 ```
 
-The sequence browser test uses HTTP and the gallery CSP by default. Set
+The sequence and packet browser tests use HTTP and the gallery CSP by default. Set
 `NEON_VISUAL_BROWSER_OFFLINE=1` only when loopback navigation is blocked; that
 mode runs the same geometry checks with a fixture transport stub and does not
 test CSP.
@@ -135,5 +187,5 @@ For isolated development use this module, `static/diagrams.js`, `static/diagrams
 the shared contract files listed in [Architecture](../../docs/architecture.md),
 `tests/diagram_fixture.json`, `tests/test_diagrams_unit.py` and `tests/test_diagrams.js`.
 Standalone browser tests are in `tests/browser_smoke.py` and
-`tests/browser_sequence.py`. Network transport and failure handling are outside
+`tests/browser_sequence.py` and `tests/browser_packet.py`. Network transport and failure handling are outside
 the local rendering port.

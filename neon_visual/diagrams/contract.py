@@ -1,5 +1,5 @@
 """Diagram tile contracts. Geometry is a renderer concern except for legacy graph."""
-KINDS = ('graph', 'cycle', 'loop', 'hierarchy', 'architecture', 'sequence')
+KINDS = ('graph', 'cycle', 'loop', 'hierarchy', 'architecture', 'sequence', 'packet-header')
 OBJECTS = ('service', 'database', 'load-balancer', 'cluster', 'replicas', 'queue', 'circuit-breaker')
 
 
@@ -50,6 +50,14 @@ def variants(base, slug, tone, asset_id):
                     'messages': array(message, 1, 24), 'caption': caption,
                     'numbering': enum('steps', 'none'), 'status': status},
                    ('icon', 'numbering', 'status'))
+    field = obj({'id': slug, 'bits': integer(1, 64), 'label': text(80), 'tone': tone,
+                 'short_label': text(16), 'detail': text(240)}, ('short_label', 'detail'))
+    tail = obj({'id': slug, 'label': text(80), 'tone': tone, 'min_bytes': integer(0, 4096),
+                'max_bytes': integer(1, 4096), 'step_bytes': integer(1, 4096),
+                'detail': text(240)}, ('detail',))
+    packet = obj({**base, 'type': {'const': 'packet-header'}, 'row_bits': integer(8, 64),
+                  'rows': array(array(field, 1, 16), 1, 16), 'caption': caption,
+                  'tail': tail}, ('icon', 'tail'))
     return [
         tile('graph', nodes=array(legacy, 2, 14), edges=array(edge, 1, 24), caption=caption),
         tile('cycle', nodes=array(plain, 3, 8), center=text(24), caption=caption),
@@ -57,6 +65,7 @@ def variants(base, slug, tone, asset_id):
         tile('hierarchy', nodes=array(plain, 2, 14), edges=array(edge, 1, 13), caption=caption),
         tile('architecture', nodes=array(arch, 2, 14), edges=array(edge, 1, 24), caption=caption),
         sequence,
+        packet,
     ]
 
 
@@ -73,4 +82,7 @@ def capabilities():
                 'sequence: 2–6 ordered participants, 1–24 ordered messages/actions, unique participant and event IDs; repeated endpoint pairs are allowed.',
                 'Sequence messages require distinct known from/to participants; actions have only from, no to, channel or outcome. Optional outcome is delivered (default) or lost; lost stops before destination. Optional channel is front-channel (dashed) or direct (solid).',
                 'Sequence numbering defaults to steps; none hides numbers. Optional terminal status is a label/tone/detail band. Translate labels/details/caption only; retain participant/message IDs, order, endpoints, icons, tones, kinds, channel, outcome and numbering.',
+                'packet-header: row_bits is 8–64 and divisible by 8; 1–16 ordered rows, each containing 1–16 fields whose positive bit lengths sum exactly to row_bits. At most 99 field IDs including the optional tail; IDs are unique within the tile.',
+                'Packet field labels (1–80), optional short labels (1–16) and details (1–240) must not be blank. Optional tail has min_bytes < max_bytes (0–4096), positive step_bytes and (max_bytes - min_bytes) divisible by step_bytes. Tail width is schematic, not a fixed bit length.',
+                'Packet header localizations preserve row_bits, row and field order, IDs, bit lengths, tail byte bounds and step, tones and icon; translate title, labels, short labels, details and caption. Renderer derives fixed and total byte sizes and a zero-based bit ruler; narrow fields use numbered legend references.',
             ]}
