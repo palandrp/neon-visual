@@ -1,0 +1,179 @@
+{
+  "title": "Аннотации графиков",
+  "subtitle": "Фазы и события на линейных графиках.",
+  "tiles": [
+    {
+      "id": "cwnd",
+      "type": "chart",
+      "span": 6,
+      "tone": "blue",
+      "title": "cwnd (MSS) от RTT · иллюстрация",
+      "chart_type": "line",
+      "unit": "MSS",
+      "data_kind": "illustrative",
+      "source": "TCP_ Reliable Data Transmission Infographic.webp",
+      "caption": "Приблизительная реконструкция рисунка, не измерения. Slow start, congestion avoidance, спад около RTT 12 и fast recovery. Ноль в начале — условность, не начальное cwnd TCP.",
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "series": [
+        {
+          "label": "cwnd",
+          "tone": "cyan",
+          "values": [
+            0,
+            1.5,
+            3.5,
+            7.5,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            11,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "x_axis": "Время (RTT)",
+      "y_axis": "cwnd (MSS)",
+      "regions": [
+        {
+          "id": "slow-start",
+          "start_index": 0,
+          "end_index": 4,
+          "label": "Медленный старт",
+          "tone": "amber"
+        },
+        {
+          "id": "avoidance",
+          "start_index": 4,
+          "end_index": 12,
+          "label": "Предотвращение перегрузки",
+          "tone": "green"
+        },
+        {
+          "id": "recovery",
+          "start_index": 12,
+          "end_index": 16,
+          "label": "Быстрое восстановление",
+          "tone": "red"
+        }
+      ],
+      "events": [
+        {
+          "id": "window-reduction",
+          "index": 12,
+          "series_index": 0,
+          "label": "Снижение cwnd",
+          "tone": "red",
+          "detail": "Положение события приблизительно."
+        }
+      ]
+    },
+    {
+      "id": "rollout",
+      "type": "chart",
+      "span": 6,
+      "tone": "blue",
+      "title": "Задержка при развёртывании",
+      "chart_type": "line",
+      "unit": "ms",
+      "data_kind": "illustrative",
+      "source": "",
+      "caption": "Условные данные.",
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "series": [
+        {
+          "label": "p95",
+          "tone": "cyan",
+          "values": [
+            40,
+            45,
+            70,
+            65,
+            50,
+            42,
+            39
+          ]
+        },
+        {
+          "label": "p50",
+          "tone": "blue",
+          "values": [
+            15,
+            18,
+            22,
+            21,
+            19,
+            17,
+            15
+          ]
+        }
+      ],
+      "x_axis": "Интервал",
+      "y_axis": "Задержка (ms)",
+      "regions": [
+        {
+          "id": "rollout-phase",
+          "start_index": 2,
+          "end_index": 4,
+          "label": "Развёртывание",
+          "tone": "amber"
+        }
+      ],
+      "events": [
+        {
+          "id": "deploy",
+          "index": 2,
+          "label": "Начало развёртывания",
+          "tone": "pink"
+        },
+        {
+          "id": "peak",
+          "index": 2,
+          "series_index": 0,
+          "label": "Пик p95",
+          "tone": "red"
+        },
+        {
+          "id": "stable",
+          "index": 6,
+          "series_index": 1,
+          "label": "Последний p50",
+          "tone": "green"
+        }
+      ]
+    }
+  ]
+}

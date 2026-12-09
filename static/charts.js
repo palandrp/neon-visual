@@ -17,6 +17,44 @@ const NEONCharts = (() => {
     // Keep the exact domain; ticks are evenly spaced, with actual data units.
     return {min,max};
   }
+  // Conservative text metrics for native-size annotation labels.
+  const labelWidth = text => Array.from(text).reduce((w,c)=>w+(/[\u0020-\u024f\u0400-\u052f]/u.test(c)?8:16),0);
+  function wrapLabel(text, available) {
+    const lines=[];let line='';
+    for(const word of text.split(/\s+/u)){
+      if(line && labelWidth(line+' '+word)>available){lines.push(line);line='';}
+      if(line){line+=' '+word;continue;}
+      for(const char of word){
+        if(line && labelWidth(line+char)>available){lines.push(line);line='';}
+        line+=char;
+      }
+    }
+    if(line)lines.push(line);
+    return lines;
+  }
+  function annotationLayout(tile, plot, n) {
+    const x=i=>plot.x+plot.w*i/(n-1);
+    const yLines=wrapLabel(tile.y_axis||tile.unit,plot.w-12);
+    const xLines=tile.x_axis?wrapLabel(tile.x_axis,plot.w-12):[];
+    const phaseY=12+yLines.length*17;
+    const regions=(tile.regions||[]).map((r,i)=>{
+      const left=x(r.start_index),w=x(r.end_index)-left,code=`P${i+1}`;
+      const lines=wrapLabel(`${code} ${r.label}`,Math.max(1,w-8));
+      return {...r,code,x:left,w,lines:lines.length<=2&&lines.every(l=>labelWidth(l)<=w-8)?lines:labelWidth(code)<=w-6?[code]:[]};
+    });
+    const eventTop=phaseY+(regions.length?36:0);
+    const lanes=[];
+    const events=(tile.events||[]).map((e,i)=>({...e,code:`E${i+1}`,x:x(e.index)}));
+    for(const e of [...events].sort((a,b)=>a.x-b.x)){
+      e.badgeX=Math.max(plot.x+14,Math.min(plot.x+plot.w-14,e.x));
+      let lane=lanes.findIndex(last=>e.badgeX-last>=32);
+      if(lane<0)lane=lanes.length;
+      lanes[lane]=e.badgeX;
+      e.badgeY=eventTop+lane*22+10;
+    }
+    plot.y=eventTop+lanes.length*22+5;
+    return {regions,events,phaseY,yLines,xLines};
+  }
   function layout(tile) {
     if(!kinds.has(tile.type))return null;
     if(tile.type==='formula')return {kind:'formula',expression:tile.expression,variables:tile.variables};
@@ -34,8 +72,13 @@ const NEONCharts = (() => {
     }
     const histogram=kind==='histogram', labels=histogram?tile.bin_edges:tile.labels;
     const n=series[0].values.length, bars=kind==='bar'||histogram;
-    const width=Math.max(480,n*(bars?Math.max(42,series.length*17):27)+110),height=histogram?220:210;
-    const plot={x:86,y:32,w:width-110,h:145};
+    const annotated=kind==='line'&&['x_axis','y_axis','regions','events'].some(k=>Object.hasOwn(tile,k));
+    const margins=annotated?126:110;
+    const width=Math.max(480,n*(bars?Math.max(42,series.length*17):27)+margins);
+    let height=histogram?220:210;
+    const plot={x:annotated?100:86,y:32,w:width-margins,h:145};
+    const annotations=annotated?annotationLayout(tile,plot,n):null;
+    if(annotations)height=plot.y+plot.h+30+annotations.xLines.length*17;
     const values=histogram?series[0].values.map((v,i)=>v/(labels[i+1]-labels[i])):series.flatMap(s=>s.values);
     const range=domain([...values,...(tile.thresholds||[]).map(t=>t.value)],bars);
     const y=v=>plot.y+plot.h*(1-(v-range.min)/(range.max-range.min));
@@ -50,7 +93,13 @@ const NEONCharts = (() => {
       if(bars){const step=plot.w/n,bw=step*.78/series.length,top=y(v);return {x:x(i)-step*.39+j*bw,y:Math.min(top,y(0)),w:bw*.94,h:Math.abs(y(0)-top),value:v,label:labels[i]};}
       return {...point(x(i),y(v)),value:v,label:labels[i]};
     })}));
-    return {kind,width,height,plot,range,ticks,xTicks,marks,zero:range.min<=0&&range.max>=0?y(0):null,thresholds:(tile.thresholds||[]).map(t=>({...t,y:y(t.value)}))};
+    if(annotations)for(const e of annotations.events){
+      if(Object.hasOwn(e,'series_index')){
+        const sample=marks[e.series_index].marks[e.index];
+        e.y=sample.y;e.value=sample.value;
+      }
+    }
+    return {kind,width,height,plot,range,ticks,xTicks,marks,zero:range.min<=0&&range.max>=0?y(0):null,thresholds:(tile.thresholds||[]).map(t=>({...t,y:y(t.value)})),...(annotations?{annotations}:{})};
   }
   const svgText=(x,y,text,anchor='middle',className='ex-chart-label')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" class="${className}">${esc(text)}</text>`;
   const legend=(items)=>`<div class="ex-chart-legend">${items.map(s=>`<span class="${cls(s.tone)}"><i aria-hidden="true"></i>${esc(s.label)}</span>`).join('')}</div>`;
@@ -59,8 +108,33 @@ const NEONCharts = (() => {
     const labels=histogram?tile.bin_edges.slice(0,-1).map((v,i)=>`${v} – ${tile.bin_edges[i+1]}`):tile.labels;
     return `<details class="ex-chart-data"><summary>Data</summary><div class="ex-chart-scroll" tabindex="0" role="region" aria-label="${esc(tile.title)} data"><table class="ex-table"><thead><tr><th scope="col">${histogram?'Bin':'Category'}</th>${tile.series.map(s=>`<th scope="col">${esc(s.label)}</th>`).join('')}</tr></thead><tbody>${labels.map((l,i)=>`<tr><th scope="row">${esc(l)}</th>${tile.series.map(s=>`<td>${esc(s.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
   }
-  function svg(model,body,title) {
-    return `<div class="ex-chart-scroll" tabindex="0" role="region" aria-label="${esc(title)}"><svg class="ex-chart-svg" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${body}</svg></div>`;
+  function svg(model,body,title,description='') {
+    return `<div class="ex-chart-scroll" tabindex="0" role="region" aria-label="${esc(title)}"><svg class="ex-chart-svg${model.annotations?' ex-chart-annotated':''}" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${description?`<desc>${esc(description)}</desc>`:''}${body}</svg></div>`;
+  }
+  function annotationEntries(tile,m){
+    if(!m.annotations)return [];
+    const regions=m.annotations.regions.map(r=>({...r,anchor:`${tile.labels[r.start_index]} – ${tile.labels[r.end_index]}`}));
+    const events=m.annotations.events.map(e=>({...e,anchor:tile.labels[e.index]+(Object.hasOwn(e,'series_index')?` · ${tile.series[e.series_index].label}: ${e.value} ${tile.unit}`:'')}));
+    return [...regions,...events];
+  }
+  function annotationLegend(entries){
+    if(!entries.length)return '';
+    return `<ul class="ex-chart-annotations">${entries.map(e=>`<li class="${cls(e.tone)}"><strong>${esc(e.code)} · ${esc(e.label)}</strong> <span class="ex-chart-anchor">${esc(e.anchor)}</span>${e.detail?`<span class="ex-chart-annotation-detail">${esc(e.detail)}</span>`:''}</li>`).join('')}</ul>`;
+  }
+  function phaseBackground(m){
+    if(!m.annotations)return '';
+    const p=m.plot,a=m.annotations;
+    return a.regions.map(r=>`<g class="ex-chart-phase ${cls(r.tone)}"><rect x="${r.x}" y="${a.phaseY}" width="${r.w}" height="${p.y+p.h-a.phaseY}"/><title>${esc(r.label)}</title></g>`).join('');
+  }
+  function annotationMarks(m){
+    if(!m.annotations)return '';
+    const p=m.plot,a=m.annotations;
+    let body=a.regions.map(r=>r.lines.map((line,i)=>svgText(r.x+r.w/2,a.phaseY+14+i*14,line,'middle',`ex-chart-phase-label ${cls(r.tone)}`)).join('')).join('');
+    body+=a.events.map(e=>`<g class="ex-chart-event ${cls(e.tone)}"><path class="ex-chart-event-line" d="M${e.badgeX} ${e.badgeY+8}L${e.x} ${p.y}V${p.y+p.h}"/>${Object.hasOwn(e,'y')?`<circle class="ex-chart-event-point" cx="${e.x}" cy="${e.y}" r="5"/>`:''}<title>${esc(e.label)}</title></g>`).join('');
+    body+=a.events.map(e=>`<g class="ex-chart-event ${cls(e.tone)}"><rect class="ex-chart-event-badge" x="${e.badgeX-13}" y="${e.badgeY-8}" width="26" height="17" rx="3"/>${svgText(e.badgeX,e.badgeY+5,e.code,'middle','ex-chart-event-label')}</g>`).join('');
+    body+=a.yLines.map((line,i)=>svgText(p.x,15+i*17,line,'start','ex-chart-axis-caption')).join('');
+    body+=a.xLines.map((line,i)=>svgText(p.x+p.w/2,p.y+p.h+35+i*17,line,'middle','ex-chart-axis-caption')).join('');
+    return body;
   }
   function render(tile) {
     const m=layout(tile);if(!m)return '';
@@ -80,7 +154,7 @@ const NEONCharts = (() => {
       content=svg(m,body,tile.title)+`<div class="ex-chart-range"><span>${esc(fmt(m.min))}</span><span>Linear color scale · ${esc(tile.unit)}</span><span>${esc(fmt(m.max))}</span></div>`;
     }else{
       const p=m.plot;
-      let body=m.ticks.map(t=>`<path class="ex-chart-gridline" d="M${p.x} ${t.y}H${p.x+p.w}"/>${svgText(p.x-8,t.y+4,axisFmt(t.value),'end')}`).join('');
+      let body=phaseBackground(m)+m.ticks.map(t=>`<path class="ex-chart-gridline" d="M${p.x} ${t.y}H${p.x+p.w}"/>${svgText(p.x-8,t.y+4,axisFmt(t.value),'end')}`).join('');
       body+=`<path class="ex-chart-axis" d="M${p.x} ${p.y}V${p.y+p.h}H${p.x+p.w}"/>`;
       if(m.zero!==null)body+=`<path class="ex-chart-zero" d="M${p.x} ${m.zero}H${p.x+p.w}"/>`;
       for(const s of m.marks){
@@ -90,15 +164,26 @@ const NEONCharts = (() => {
         }else body+=s.marks.map(v=>`<rect class="ex-chart-fill ${cls(s.tone)}" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}"><title>${esc(`${s.label} / ${v.label}: ${v.value}`)}</title></rect>`).join('');
       }
       body+=m.thresholds.map(t=>`<path class="ex-chart-threshold ${cls(t.tone)}" d="M${p.x} ${t.y}H${p.x+p.w}"><title>${esc(`${t.label}: ${t.value}`)}</title></path>`).join('');
-      body+=m.xTicks.map((t,i)=>svgText(t.x,p.y+p.h+17,short(typeof t.label==='number'?axisFmt(t.label):t.label,10),t.x===p.x?'start':t.x===p.x+p.w?'end':'middle')).join('');
+      body+=m.xTicks.map((t,i)=>{
+        let label=short(typeof t.label==='number'?axisFmt(t.label):t.label,10);
+        if(m.annotations && Array.from(label).length*16>80){
+          const chars=Array.from(label);
+          while((chars.length+1)*16>80)chars.pop();
+          label=chars.join('')+'…';
+        }
+        return svgText(t.x,p.y+p.h+17,label,t.x===p.x?'start':t.x===p.x+p.w?'end':'middle');
+      }).join('');
       // Label sparse, non-negative bars directly; the full dataset stays in the table.
       if(m.kind==='bar'&&m.marks.length===1&&m.marks[0].marks.length<=6&&m.marks[0].marks.every(v=>v.value>=0&&axisFmt(v.value).length*10<=m.plot.w/m.marks[0].marks.length-8)&&!m.thresholds.length){
         body+=m.marks[0].marks.map(v=>svgText(v.x+v.w/2,v.y-5,axisFmt(v.value),'middle','ex-chart-value')).join('');
       }
       const axis=m.kind==='histogram'?`Count density (count / ${tile.unit||'unit'})`:tile.unit;
-      body+=svgText(p.x,15,short(axis,48),'start');
+      if(m.annotations)body+=annotationMarks(m);
+      else body+=svgText(p.x,15,short(axis,48),'start');
       if(m.kind==='histogram')body+=svgText(p.x+p.w,p.y+p.h+35,tile.unit,'end');
-      content=svg(m,body,tile.title)+legend([...tile.series,...m.thresholds.map(t=>({...t,label:`${t.label}: ${t.value} ${tile.unit}`}))]);
+      const entries=annotationEntries(tile,m);
+      const description=m.annotations?[tile.y_axis||tile.unit,tile.x_axis,...entries.map(e=>`${e.code}: ${e.label}; ${e.anchor}${e.detail?'; '+e.detail:''}`)].filter(Boolean).join('; '):'';
+      content=svg(m,body,tile.title,description)+legend([...tile.series,...m.thresholds.map(t=>({...t,label:`${t.label}: ${t.value} ${tile.unit}`}))])+annotationLegend(entries);
     }
     if(tile.type==='chart')content+=dataTable(tile);
     return content+`<p class="ex-chart-provenance">${esc({illustrative:'Illustrative data',observed:'Observed data',derived:'Derived data'}[tile.data_kind])}${tile.source?' · '+esc(tile.source):''}</p>`+caption(tile);

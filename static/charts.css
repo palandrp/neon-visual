@@ -26,3 +26,17 @@
 .ex-chart-donut .ex-chart-label{font-size:12px}
 .ex-chart-heat-label{font-size:14px}
 @media(min-width:2560px){.ex-chart-svg{width:100%}}
+
+/* Annotations preserve native text size; only the chart region may scroll. */
+.ex-chart-svg.ex-chart-annotated{width:auto;height:auto;min-width:0;max-width:none}
+.ex-chart-phase rect{fill:var(--ex-accent);fill-opacity:.12;stroke:var(--ex-accent);stroke-opacity:.55;stroke-width:1}
+.ex-chart-phase-label,.ex-chart-event-label,.ex-chart-axis-caption{font:600 12px ui-monospace,"DejaVu Sans Mono",monospace;fill:var(--ex-accent)}
+.ex-chart-axis-caption{fill:var(--text);font-weight:700}
+.ex-chart-event-line{fill:none;stroke:var(--ex-accent);stroke-width:1.4;stroke-dasharray:4 3}
+.ex-chart-event-point{fill:var(--panel,#101622);stroke:var(--ex-accent);stroke-width:2}
+.ex-chart-event-badge{fill:var(--panel,#101622);stroke:var(--ex-accent);stroke-width:1}
+.ex-chart-annotations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:5px 12px;list-style:none;padding:0;margin:6px 0}
+.ex-chart-annotations li{min-width:0;overflow-wrap:anywhere;border-inline-start:2px solid var(--ex-accent);padding-inline-start:6px}
+.ex-chart-annotations strong{color:var(--ex-accent)}
+.ex-chart-anchor{color:var(--muted)}
+.ex-chart-annotation-detail{display:block;color:var(--text)}

@@ -24,7 +24,7 @@ All tiles use host fields `id`, `title`, `span`, `tone` and optional `icon`. `ty
 
 | Type | Fields and invariants |
 | --- | --- |
-| `chart` | `chart_type`, `series` (label, tone, values); `labels` except histogram; optional `thresholds` for line/bar |
+| `chart` | `chart_type`, `series` (label, tone, values); `labels` except histogram; optional `thresholds` for line/bar; line-only annotations below |
 | `metric` | `value`, `label` |
 | `gauge` | `value`, `label`, `min`, `max`; closed interval and nonzero range |
 | `formula` | `expression`, `variables` (symbol, meaning), `caption`; display only |
@@ -53,11 +53,67 @@ Example:
 
 Translate labels, captions and explanatory text while retaining numerical values, units, chart type and provenance. Do not fabricate observations. A valid source string does not establish the accuracy of the data.
 
+## Line chart annotations
+
+The following fields are optional and accepted only by `chart_type: "line"`.
+They do not alter the numeric domain or the category spacing.
+
+| Field | Contract |
+| --- | --- |
+| `x_axis`, `y_axis` | Nonblank captions, 1–64 characters; `unit` remains the numeric unit. |
+| `regions` | 1–6 ordered region objects. |
+| `events` | 1–6 event objects, in presentation order. |
+
+A region contains `id`, `label`, `tone`, `start_index`, `end_index` and optional
+`detail`. Indices are zero-based positions in `labels`. Require
+`0 <= start_index < end_index < len(labels)`. A region covers the span between
+these two sample positions, not an extra category width. Adjacent spans may
+share a boundary; overlaps, reversed spans and out-of-order regions are invalid.
+Gaps remain unshaded.
+
+An event contains `id`, `label`, `tone`, `index` and optional `series_index`
+and `detail`. `index` references an existing category. Without `series_index`,
+the marker denotes the category; with it, the marker also identifies the exact
+sample in the zero-based series. Several events may refer to the same category.
+Both arrays share one ID namespace. Labels (1–64 characters) and supplied
+`detail` (1–240 characters) must not be blank.
+
+```json
+{
+  "type": "chart", "id": "latency", "title": "Latency during rollout",
+  "span": 6, "tone": "blue", "chart_type": "line", "unit": "ms",
+  "data_kind": "illustrative", "source": "", "caption": "Example only",
+  "labels": ["0", "1", "2", "3"],
+  "series": [{"label": "p95", "tone": "cyan", "values": [40, 80, 60, 45]}],
+  "x_axis": "Interval", "y_axis": "Latency (ms)",
+  "regions": [{"id": "rollout", "label": "Rollout", "tone": "amber",
+               "start_index": 1, "end_index": 3}],
+  "events": [{"id": "peak", "label": "Peak", "tone": "red",
+              "index": 1, "series_index": 0}]
+}
+```
+
+For annotated line charts `NEONCharts.layout()` additionally returns
+`annotations` with `regions` (including `x`, `w`, `code`, `lines`), `events`
+(including `x`, `code`, `badgeX`, `badgeY` and, for sample anchors, `y`, `value`),
+`phaseY`, `xLines` and `yLines`. Geometry is in SVG coordinates. The renderer
+paints region backgrounds before the grid and series, and draws event guides
+and sample markers. Numbered phase and event references correspond to a visible
+legend with the full labels, category endpoints and sample values. Narrow phase
+labels may be replaced by their reference code. Axis captions wrap; narrow tiles
+scroll internally at native text size. The data table retains all series values.
+
+Localize axis captions, annotation labels and details. Preserve annotation IDs,
+array order, indices, tones, units, data values and provenance.
+
 ## Tests and context boundary
 
 ```sh
 python3 -m unittest discover -s tests -p test_charts_unit.py -v
 node tests/test_charts.js
+python3 -m unittest discover -s tests -p test_chart_annotations.py -v
+node tests/test_chart_annotations.js
+python3 tests/browser_chart_annotations.py
 ```
 
-For isolated development use this module, `static/charts.js`, `static/charts.css`, the shared contract files listed in [Architecture](../../docs/architecture.md), `tests/chart_fixture.json`, `tests/test_charts_unit.py` and `tests/test_charts.js`. Host integration is covered separately by `tests/test_charts.py` and `tests/browser_smoke.py`. The fixture is independent of the production catalog.
+For isolated development use this module, `static/charts.js`, `static/charts.css`, the shared contract files listed in [Architecture](../../docs/architecture.md), `tests/chart_fixture.json`, `tests/test_charts_unit.py` and `tests/test_charts.js`. Host integration is covered by the consumer and the standalone browser tests. The fixture is independent of the production catalog.

@@ -30,6 +30,9 @@
       "histogram: one series of nonnegative integer counts (at most 16); bin_edges strictly increase and contain one more number than counts; no labels; bar area encodes counts using count/bin width.",
       "heatmap: 1–12 unique labels, 1–6 series as rows; a shared linear color scale and numeric cell labels.",
       "Every series has a unique label and exactly one value per category/bin. Optional thresholds apply only to bar and line; at most three.",
+      "Line charts may declare nonblank x_axis and y_axis captions (1–64 characters), 1–6 regions and 1–6 events. These fields are not supported by other chart types.",
+      "Regions use zero-based start_index and end_index at category positions, with start_index < end_index; ordered, non-overlapping spans may share endpoints. Events use a category index and optional series_index to anchor to an existing sample. All indices must exist. Annotations do not change the data domain.",
+      "Region and event IDs are unique across both arrays; labels and supplied details are nonblank. The renderer shades regions behind the plot and shows event markers and a visible annotation legend. Translate labels, details and axis captions; preserve annotation IDs, order, indices and tones.",
       "gauge: min < max and min <= value <= max. metric: single value and label. formula: plain-text expression and variable definitions; no evaluation or markup.",
       "Finite values between -1e12 and 1e12; nonzero absolute values at least 1e-9. Preserve numeric values, units, provenance and chart type during translation; translate labels and captions."
     ],
@@ -116,5 +119,5 @@
     "formula"
   ],
   "visual_api": 1,
-  "visual_version": "0.1.3"
+  "visual_version": "0.1.4"
 }

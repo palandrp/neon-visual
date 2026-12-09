@@ -30,6 +30,8 @@ def validate(tile):
                 fail('invalid gauge range or value')
         return
     chart = tile['chart_type']
+    if chart != 'line' and any(key in tile for key in ('x_axis', 'y_axis', 'regions', 'events')):
+        fail('axis captions, regions and events are supported only for line charts')
     series = tile['series']
     if len({s['label'] for s in series}) != len(series):
         fail('duplicate series label')
@@ -63,5 +65,30 @@ def validate(tile):
         fail('category or series count exceeds chart limits')
     if len(set(labels)) != n or any(len(s['values']) != n for s in series):
         fail('labels must be unique and series lengths must match labels')
+    if chart == 'line':
+        _validate_annotations(tile, n, len(series), fail)
     if chart == 'donut' and (any(v < 0 for v in series[0]['values']) or sum(series[0]['values']) <= 0):
         fail('donut requires nonnegative values and positive total')
+
+
+def _validate_annotations(tile, n, series_count, fail):
+    for key in ('x_axis', 'y_axis'):
+        if key in tile and not tile[key].strip():
+            fail(f'{key} must not be blank')
+    ids = set()
+    for annotation in (*tile.get('regions', []), *tile.get('events', [])):
+        if annotation['id'] in ids:
+            fail('duplicate annotation id')
+        ids.add(annotation['id'])
+        for key in ('label', 'detail'):
+            if key in annotation and not annotation[key].strip():
+                fail(f'annotation {key} must not be blank')
+    previous_end = 0
+    for region in tile.get('regions', []):
+        start, end = region['start_index'], region['end_index']
+        if not previous_end <= start < end < n:
+            fail('regions must be ordered, non-overlapping category spans')
+        previous_end = end
+    for event in tile.get('events', []):
+        if event['index'] >= n or ('series_index' in event and event['series_index'] >= series_count):
+            fail('event references an unknown category or series')

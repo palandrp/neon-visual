@@ -1,0 +1,179 @@
+{
+  "title": "Chart annotations",
+  "subtitle": "Line chart phases and events.",
+  "tiles": [
+    {
+      "id": "cwnd",
+      "type": "chart",
+      "span": 6,
+      "tone": "blue",
+      "title": "cwnd (MSS) vs RTT · illustrative",
+      "chart_type": "line",
+      "unit": "MSS",
+      "data_kind": "illustrative",
+      "source": "TCP_ Reliable Data Transmission Infographic.webp",
+      "caption": "Approximate visual reconstruction, not measured data. Source shows slow start, congestion avoidance, then a drop near RTT 12 and fast recovery. Zero at origin is schematic, not a TCP initial cwnd.",
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "series": [
+        {
+          "label": "cwnd",
+          "tone": "cyan",
+          "values": [
+            0,
+            1.5,
+            3.5,
+            7.5,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            11,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "x_axis": "Time (RTT)",
+      "y_axis": "cwnd (MSS)",
+      "regions": [
+        {
+          "id": "slow-start",
+          "start_index": 0,
+          "end_index": 4,
+          "label": "Slow start",
+          "tone": "amber"
+        },
+        {
+          "id": "avoidance",
+          "start_index": 4,
+          "end_index": 12,
+          "label": "Congestion avoidance",
+          "tone": "green"
+        },
+        {
+          "id": "recovery",
+          "start_index": 12,
+          "end_index": 16,
+          "label": "Fast recovery",
+          "tone": "red"
+        }
+      ],
+      "events": [
+        {
+          "id": "window-reduction",
+          "index": 12,
+          "series_index": 0,
+          "label": "Window reduction",
+          "tone": "red",
+          "detail": "Approximate event position."
+        }
+      ]
+    },
+    {
+      "id": "rollout",
+      "type": "chart",
+      "span": 6,
+      "tone": "blue",
+      "title": "Rollout latency",
+      "chart_type": "line",
+      "unit": "ms",
+      "data_kind": "illustrative",
+      "source": "",
+      "caption": "Illustrative values.",
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "series": [
+        {
+          "label": "p95",
+          "tone": "cyan",
+          "values": [
+            40,
+            45,
+            70,
+            65,
+            50,
+            42,
+            39
+          ]
+        },
+        {
+          "label": "p50",
+          "tone": "blue",
+          "values": [
+            15,
+            18,
+            22,
+            21,
+            19,
+            17,
+            15
+          ]
+        }
+      ],
+      "x_axis": "Interval",
+      "y_axis": "Latency (ms)",
+      "regions": [
+        {
+          "id": "rollout-phase",
+          "start_index": 2,
+          "end_index": 4,
+          "label": "Rollout",
+          "tone": "amber"
+        }
+      ],
+      "events": [
+        {
+          "id": "deploy",
+          "index": 2,
+          "label": "Deploy begins",
+          "tone": "pink"
+        },
+        {
+          "id": "peak",
+          "index": 2,
+          "series_index": 0,
+          "label": "p95 peak",
+          "tone": "red"
+        },
+        {
+          "id": "stable",
+          "index": 6,
+          "series_index": 1,
+          "label": "Final p50",
+          "tone": "green"
+        }
+      ]
+    }
+  ]
+}
