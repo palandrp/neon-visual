@@ -1,0 +1,245 @@
+[
+  {
+    "name": "unknown field",
+    "path": [
+      "raw_svg"
+    ],
+    "error": "unknown fields",
+    "value": "<svg/>"
+  },
+  {
+    "name": "missing interval",
+    "path": [
+      "interval"
+    ],
+    "error": "missing fields",
+    "remove": true
+  },
+  {
+    "name": "invalid interval",
+    "path": [
+      "interval"
+    ],
+    "error": "unsupported value",
+    "value": "open"
+  },
+  {
+    "name": "missing domain",
+    "path": [
+      "domain"
+    ],
+    "error": "missing fields",
+    "remove": true
+  },
+  {
+    "name": "invalid domain",
+    "path": [
+      "domain",
+      "end"
+    ],
+    "error": "positive length",
+    "value": 0
+  },
+  {
+    "name": "empty half-open domain",
+    "path": [
+      "domain",
+      "end"
+    ],
+    "error": "positive length",
+    "fixture": "buffer",
+    "value": 0
+  },
+  {
+    "name": "fractional endpoint",
+    "path": [
+      "domain",
+      "start"
+    ],
+    "error": "integer out of range",
+    "value": 0.1
+  },
+  {
+    "name": "boolean endpoint",
+    "path": [
+      "domain",
+      "start"
+    ],
+    "error": "integer out of range",
+    "value": true
+  },
+  {
+    "name": "oversized endpoint",
+    "path": [
+      "domain",
+      "end"
+    ],
+    "error": "integer out of range",
+    "value": 1000000000001
+  },
+  {
+    "name": "negative overflow",
+    "path": [
+      "domain",
+      "start"
+    ],
+    "error": "integer out of range",
+    "value": -1000000000001
+  },
+  {
+    "name": "empty segments",
+    "path": [
+      "segments"
+    ],
+    "error": "expected array",
+    "value": []
+  },
+  {
+    "name": "duplicate id",
+    "path": [
+      "segments",
+      1,
+      "id"
+    ],
+    "error": "duplicate range segment id",
+    "value": "acked-1"
+  },
+  {
+    "name": "reversed segment",
+    "path": [
+      "segments",
+      0,
+      "end"
+    ],
+    "error": "positive length",
+    "value": 0
+  },
+  {
+    "name": "empty half-open segment",
+    "path": [
+      "segments",
+      0,
+      "end"
+    ],
+    "error": "positive length",
+    "fixture": "buffer",
+    "value": 0
+  },
+  {
+    "name": "overlap inclusive",
+    "path": [
+      "segments",
+      1,
+      "start"
+    ],
+    "error": "ordered and non-overlapping",
+    "value": 1000
+  },
+  {
+    "name": "overlap half-open",
+    "path": [
+      "segments",
+      2,
+      "start"
+    ],
+    "error": "ordered and non-overlapping",
+    "fixture": "buffer",
+    "value": 2047
+  },
+  {
+    "name": "lower outside",
+    "path": [
+      "segments",
+      0,
+      "start"
+    ],
+    "error": "outside domain",
+    "value": 0
+  },
+  {
+    "name": "upper outside",
+    "path": [
+      "segments",
+      3,
+      "end"
+    ],
+    "error": "outside domain",
+    "value": 4001
+  },
+  {
+    "name": "blank label",
+    "path": [
+      "segments",
+      0,
+      "label"
+    ],
+    "error": "must not be blank",
+    "value": "  "
+  },
+  {
+    "name": "blank detail",
+    "path": [
+      "segments",
+      0,
+      "detail"
+    ],
+    "error": "must not be blank",
+    "value": " "
+  },
+  {
+    "name": "label too long",
+    "path": [
+      "segments",
+      0,
+      "label"
+    ],
+    "error": "invalid length",
+    "value": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+  },
+  {
+    "name": "invalid tone",
+    "path": [
+      "segments",
+      0,
+      "tone"
+    ],
+    "error": "unsupported value",
+    "value": "lime"
+  },
+  {
+    "name": "invalid continuation",
+    "path": [
+      "continuation"
+    ],
+    "error": "unsupported value",
+    "value": "middle"
+  },
+  {
+    "name": "unit too long",
+    "path": [
+      "unit"
+    ],
+    "error": "invalid length",
+    "value": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  },
+  {
+    "name": "geometry injection",
+    "path": [
+      "segments",
+      0,
+      "x"
+    ],
+    "error": "unknown fields",
+    "value": 0
+  },
+  {
+    "name": "control character",
+    "path": [
+      "segments",
+      0,
+      "label"
+    ],
+    "error": "control or invalid Unicode",
+    "value": "a\nb"
+  }
+]

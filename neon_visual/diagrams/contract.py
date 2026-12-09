@@ -1,5 +1,5 @@
 """Diagram tile contracts. Geometry is a renderer concern except for legacy graph."""
-KINDS = ('graph', 'cycle', 'loop', 'hierarchy', 'architecture', 'sequence', 'packet-header')
+KINDS = ('graph', 'cycle', 'loop', 'hierarchy', 'architecture', 'sequence', 'packet-header', 'segmented-range')
 OBJECTS = ('service', 'database', 'load-balancer', 'cluster', 'replicas', 'queue', 'circuit-breaker')
 
 
@@ -58,6 +58,15 @@ def variants(base, slug, tone, asset_id):
     packet = obj({**base, 'type': {'const': 'packet-header'}, 'row_bits': integer(8, 64),
                   'rows': array(array(field, 1, 16), 1, 16), 'caption': caption,
                   'tail': tail}, ('icon', 'tail'))
+    endpoint = integer(-10**12, 10**12)
+    domain = obj({'start': endpoint, 'end': endpoint})
+    segment = obj({'id': slug, 'start': endpoint, 'end': endpoint,
+                   'label': text(80), 'tone': tone, 'detail': text(240)}, ('detail',))
+    segmented = obj({**base, 'type': {'const': 'segmented-range'},
+                     'interval': enum('inclusive', 'half-open'), 'domain': domain,
+                     'unit': text(32, 0), 'segments': array(segment, 1, 24),
+                     'continuation': enum('none', 'before', 'after', 'both'),
+                     'caption': caption}, ('icon', 'continuation'))
     return [
         tile('graph', nodes=array(legacy, 2, 14), edges=array(edge, 1, 24), caption=caption),
         tile('cycle', nodes=array(plain, 3, 8), center=text(24), caption=caption),
@@ -66,6 +75,7 @@ def variants(base, slug, tone, asset_id):
         tile('architecture', nodes=array(arch, 2, 14), edges=array(edge, 1, 24), caption=caption),
         sequence,
         packet,
+        segmented,
     ]
 
 
@@ -85,4 +95,7 @@ def capabilities():
                 'packet-header: row_bits is 8–64 and divisible by 8; 1–16 ordered rows, each containing 1–16 fields whose positive bit lengths sum exactly to row_bits. At most 99 field IDs including the optional tail; IDs are unique within the tile.',
                 'Packet field labels (1–80), optional short labels (1–16) and details (1–240) must not be blank. Optional tail has min_bytes < max_bytes (0–4096), positive step_bytes and (max_bytes - min_bytes) divisible by step_bytes. Tail width is schematic, not a fixed bit length.',
                 'Packet header localizations preserve row_bits, row and field order, IDs, bit lengths, tail byte bounds and step, tones and icon; translate title, labels, short labels, details and caption. Renderer derives fixed and total byte sizes and a zero-based bit ruler; narrow fields use numbered legend references.',
+                'segmented-range: 1–24 ordered disjoint integer intervals within an explicit domain; endpoints are integers in [-1e12, 1e12]. Inclusive [start,end] permits equal endpoints; half-open [start,end) requires start < end. Gaps retain their proportional width and have no assigned status.',
+                'Range segments have unique IDs, nonblank labels, tones and optional nonblank details. Unit may be empty. Optional continuation (none, before, after, both) marks omitted material outside the domain without consuming numeric width.',
+                'Segmented range localizations preserve interval, domain, unit, segment IDs, order, endpoints, tones, icon and continuation; translate title, labels, details and caption. Width encodes interval length; a visible legend retains all endpoints and labels, including subpixel intervals.',
             ]}

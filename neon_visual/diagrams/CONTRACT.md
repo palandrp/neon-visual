@@ -13,7 +13,7 @@ field validation and registered asset membership.
 | `diagrams.validate(tile)` | Check semantic invariants after structural validation; raise `DiagramError` on failure; ignore unrelated tile types |
 | `diagrams.capabilities()` | JSON-compatible discovery metadata and semantic rules |
 | `NEONDiagrams.kinds` | Immutable list of owned tile types |
-| `NEONDiagrams.layout(tile)` | Deterministic JSON-compatible geometry for a validated automatic tile (node-based, sequence or packet model); `null` otherwise |
+| `NEONDiagrams.layout(tile)` | Deterministic JSON-compatible geometry for a validated automatic tile (node-based, sequence, packet or range model); `null` otherwise |
 | `NEONDiagrams.render(tile, {renderIcon})` | SVG and accessible description as HTML markup; empty string for unsupported types |
 
 The browser port accepts an injected trusted icon provider with the signature
@@ -37,6 +37,7 @@ diagrams require `id`, `lines` and `tone` per node; `icon` is optional. Legacy
 | `architecture` | `nodes`, `edges`; node `layer`, optional `object` | 2–14 nodes; layers 0–4, contiguous; maximum four nodes per layer |
 | `sequence` | `participants`, `messages`, optional `numbering`, `status` | 2–6 participants; 1–24 ordered events |
 | `packet-header` | `row_bits`, `rows`, optional `tail` | 8–64 bits per row; 1–16 rows; up to 99 fields including tail |
+| `segmented-range` | `interval`, `domain`, `unit`, `segments`, optional `continuation` | 1–24 ordered integer intervals |
 
 Node-based automatic diagrams have 1–3 lines per node, up to 24 characters each.
 Edges use `{from,to}` referencing distinct node IDs; duplicates are rejected. Tree edges
@@ -165,6 +166,46 @@ details and caption. The TCP fixture retains the source's historical 3 reserved
 bits / 9 flags including NS; it is not the only TCP header convention. UDP is a
 fixed-length fixture. Neither case introduces protocol-specific renderer code.
 
+## Segmented ranges
+
+`interval` is `inclusive` ([start, end]) or `half-open` ([start, end)).
+`domain` contains `start` and `end`; both are integers in [-10^12, 10^12].
+All segments use the same convention and lie within the domain. Inclusive
+intervals permit start = end (one unit); half-open intervals require start < end.
+Segments must be ordered by start and must not overlap. Gaps are permitted.
+
+Each segment has a unique slug `id`, `start`, `end`, `label` (1–80 characters),
+`tone` and optional `detail` (1–240). Labels and supplied details must not be
+blank. `unit` is a string of 0–32 characters. Optional `continuation` is
+`none` (default), `before`, `after` or `both`. It denotes undisplayed material
+outside the domain, not additional numeric intervals.
+
+```json
+{
+  "type": "segmented-range", "id": "window", "title": "Window",
+  "span": 4, "tone": "cyan", "interval": "inclusive",
+  "domain": {"start": 1, "end": 2000}, "unit": "B",
+  "segments": [
+    {"id": "acked", "start": 1, "end": 1000, "label": "Acknowledged", "tone": "green"},
+    {"id": "sent", "start": 1001, "end": 2000, "label": "In flight", "tone": "amber"}
+  ],
+  "continuation": "both", "caption": "Displayed interval only."
+}
+```
+
+`NEONDiagrams.layout(tile)` returns `{width,height,left,plotWidth,scale,y,h,
+segments,gaps,before,after}`. Each segment and gap has `x`, `y`, `w`, `h`;
+segment records also have a one-based legend `key`. Scale is constant across
+the numeric domain. Inclusive size is end − start + 1; half-open size is
+end − start. Gaps have no assigned status. Continuation markers are outside
+the scaled area. The visible legend retains labels, bounds, units and details
+regardless of rectangle width. Subpixel segments may not be discernible in the
+strip; their exact values remain in the legend. Narrow tiles scroll internally
+without shrinking diagram text. Wrapped or cyclic intervals are not supported.
+
+Translate title, labels, details and caption. Preserve IDs, order, interval,
+domain, endpoints, unit, tones, icon and continuation.
+
 ## Tests
 
 ```sh
@@ -176,9 +217,12 @@ python3 tests/browser_sequence.py
 python3 -m unittest discover -s tests -p test_packet.py -v
 node tests/test_packet.js
 python3 tests/browser_packet.py
+python3 -m unittest discover -s tests -p test_range.py -v
+node tests/test_range.js
+python3 tests/browser_range.py
 ```
 
-The sequence and packet browser tests use HTTP and the gallery CSP by default. Set
+The sequence, packet and range browser tests use HTTP and the gallery CSP by default. Set
 `NEON_VISUAL_BROWSER_OFFLINE=1` only when loopback navigation is blocked; that
 mode runs the same geometry checks with a fixture transport stub and does not
 test CSP.
@@ -187,5 +231,5 @@ For isolated development use this module, `static/diagrams.js`, `static/diagrams
 the shared contract files listed in [Architecture](../../docs/architecture.md),
 `tests/diagram_fixture.json`, `tests/test_diagrams_unit.py` and `tests/test_diagrams.js`.
 Standalone browser tests are in `tests/browser_smoke.py` and
-`tests/browser_sequence.py` and `tests/browser_packet.py`. Network transport and failure handling are outside
+`tests/browser_sequence.py`, `tests/browser_packet.py` and `tests/browser_range.py`. Network transport and failure handling are outside
 the local rendering port.

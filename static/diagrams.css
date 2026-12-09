@@ -60,3 +60,22 @@
 .ex-packet-offset{color:var(--muted);margin-inline-start:.5em;white-space:normal}
 .ex-packet-detail{display:block;color:var(--text)}
 @media(max-width:1200px){.ex-type-packet-header{grid-column:1/-1}}
+
+/* Numeric range width encodes interval length; the legend is never clipped. */
+.ex-range-summary{color:var(--ex-accent);font-weight:700;overflow-wrap:anywhere}
+.ex-range-scroll{width:100%;overflow-x:auto}
+.ex-range-svg{display:block;width:auto;height:auto;max-width:none;margin-inline:auto}
+.ex-range-svg text{text-anchor:middle;font:12px ui-monospace,"DejaVu Sans Mono",monospace;fill:var(--text)}
+.ex-range-svg .ex-range-label{font-weight:700}
+.ex-range-svg .ex-range-continuation{fill:var(--muted);font-size:18px}
+.ex-range-track{fill:#101622;stroke:var(--muted);stroke-width:1}
+.ex-range-gap{fill:color-mix(in srgb,var(--muted) 6%,#101622);stroke:none}
+.ex-range-cell{fill:color-mix(in srgb,var(--ex-accent) 22%,#101622);stroke:none}
+.ex-range-boundary{stroke:var(--ex-accent);stroke-width:1}
+.ex-range-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:4px 12px;list-style:none;padding:0;margin:4px 0 0}
+.ex-range-legend li{min-width:0;overflow-wrap:anywhere;border-inline-start:2px solid var(--ex-accent);padding-inline-start:6px}
+.ex-range-legend strong{color:var(--ex-accent)}
+.ex-range-offset{color:var(--muted);margin-inline-start:.5em}
+.ex-range-detail{display:block;color:var(--text)}
+.ex-range-gaps{color:var(--muted);overflow-wrap:anywhere;margin-top:4px}
+@media(max-width:1200px){.ex-type-segmented-range{grid-column:1/-1}}

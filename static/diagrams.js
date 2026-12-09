@@ -238,7 +238,52 @@ function packetHTML(tile){
   const description=[summary,...fields.map(f=>`${f.key}. ${f.label} (${bitRange(f)})${f.detail?`: ${f.detail}`:''}`),...(tail?[`${tail.key}. ${tail.label} (${range})${tail.detail?`: ${tail.detail}`:''}`]:[]),tile.caption].filter(Boolean).join('; ');
   return `<div class="ex-packet-summary">${exEsc(summary)}</div><div class="ex-diagram-scroll ex-packet-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-packet-svg" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc>${ruler}${cells}${variable}</svg></div><ol class="ex-packet-legend">${fields.map(f=>legend(f,bitRange(f))).join('')}${tail?legend(tail,range):''}</ol>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
 }
-const layouts={cycle:circular,loop,hierarchy,architecture,sequence,'packet-header':packetHeader};
+function segmentedRange(tile){
+  const extra=tile.interval==='inclusive'?1:0;
+  const start=tile.domain.start, stop=tile.domain.end+extra;
+  const before=['before','both'].includes(tile.continuation);
+  const after=['after','both'].includes(tile.continuation);
+  const plotWidth=Math.min(1200,Math.max(360,tile.segments.length*112));
+  const left=8+(before?24:0), right=8+(after?24:0);
+  const scale=plotWidth/(stop-start), y=8, h=40;
+  const segments=tile.segments.map((s,i)=>({...s,key:i+1,
+    x:left+(s.start-start)*scale,y,w:(s.end+extra-s.start)*scale,h}));
+  const gaps=[];
+  let cursor=start;
+  for(const s of tile.segments){
+    if(s.start>cursor)gaps.push({start:cursor,end:s.start-extra,x:left+(cursor-start)*scale,w:(s.start-cursor)*scale,y,h});
+    cursor=s.end+extra;
+  }
+  if(cursor<stop)gaps.push({start:cursor,end:stop-extra,x:left+(cursor-start)*scale,w:(stop-cursor)*scale,y,h});
+  return {width:left+plotWidth+right,height:y+h+8,left,plotWidth,scale,y,h,segments,gaps,before,after};
+}
+function segmentedRangeHTML(tile){
+  const model=segmentedRange(tile);
+  const range=(s)=>tile.interval==='inclusive'?`${s.start}–${s.end}`:`[${s.start}, ${s.end})`;
+  const withUnit=s=>range(s)+(tile.unit?` ${tile.unit}`:'');
+  const summary=`${withUnit(tile.domain)} · ${tile.interval}`;
+  const text=(value,x,y,cls)=>`<text class="${cls}" x="${x}" y="${y}">${exEsc(value)}</text>`;
+  // Keep the exact geometric scale even when a segment is too narrow for text.
+  const fits=(s,w)=>[...s].length*8<=w-6;
+  const rect=(s,cls)=>`<rect class="${cls}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"/>`;
+  const track=rect({x:model.left,y:model.y,w:model.plotWidth,h:model.h},'ex-range-track');
+  const gaps=model.gaps.map(g=>rect(g,'ex-range-gap')).join('');
+  const segments=model.segments.map(s=>{
+    const full=`${s.key}. ${range(s)}`, key=String(s.key);
+    const label=fits(full,s.w)?full:fits(key,s.w)?key:'';
+    const size=s.w>=2?'ex-range-cell ex-range-boundary':'ex-range-cell';
+    return `<g class="ex-range-segment ex-tone-${exTone(s.tone)}">${rect(s,size)}${label?text(label,s.x+s.w/2,s.y+25,'ex-range-label'):''}</g>`;
+  }).join('');
+  const markers=(model.before?text('…',model.left-12,model.y+25,'ex-range-continuation'):'')+
+    (model.after?text('…',model.left+model.plotWidth+12,model.y+25,'ex-range-continuation'):'');
+  const legend=model.segments.map(s=>`<li class="ex-tone-${exTone(s.tone)}"><strong>${s.key}. ${exEsc(s.label)}</strong><span class="ex-range-offset">${exEsc(withUnit(s))}</span>${s.detail?`<span class="ex-range-detail">${exEsc(s.detail)}</span>`:''}</li>`).join('');
+  const gapText=model.gaps.length?`Unassigned: ${model.gaps.map(withUnit).join('; ')}`:'';
+  const description=[summary,model.before?'Continues before displayed domain':'',
+    ...model.segments.map(s=>`${s.key}. ${s.label} (${withUnit(s)})${s.detail?`: ${s.detail}`:''}`),gapText,
+    model.after?'Continues after displayed domain':'',tile.caption].filter(Boolean).join('; ');
+  return `<div class="ex-range-summary">${exEsc(summary)}</div><div class="ex-diagram-scroll ex-range-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-range-svg" width="${model.width}" height="${model.height}" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc>${track}${gaps}${segments}${markers}</svg></div><ol class="ex-range-legend">${legend}</ol>${gapText?`<p class="ex-range-gaps">${exEsc(gapText)}</p>`:''}${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
+}
+const layouts={cycle:circular,loop,hierarchy,architecture,sequence,'packet-header':packetHeader,'segmented-range':segmentedRange};
 function layout(tile){return Object.hasOwn(layouts,tile.type)?layouts[tile.type](tile):null;}
 function objectGlyph(shape,x,y){
   // Fixed viewBox, no external markup. Parameters are bounded by the DSL.
@@ -287,6 +332,7 @@ function render(tile,{renderIcon=()=>''}={}){
   if(tile.type==='graph')return graphHTML(tile,renderIcon);
   if(tile.type==='sequence')return sequenceHTML(tile,renderIcon);
   if(tile.type==='packet-header')return packetHTML(tile);
+  if(tile.type==='segmented-range')return segmentedRangeHTML(tile);
   return Object.hasOwn(layouts,tile.type)?automaticHTML(tile,renderIcon):'';
 }
 return Object.freeze({kinds:Object.freeze(['graph',...Object.keys(layouts)]),layout,render});

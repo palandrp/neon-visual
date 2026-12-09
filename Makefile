@@ -12,6 +12,7 @@ test:
 	node tests/test_diagrams.js
 	node tests/test_sequence.js
 	node tests/test_packet.js
+	node tests/test_range.js
 	node tests/test_charts.js
 	node tests/test_tile_dispatch.js
 
@@ -19,6 +20,7 @@ browser-test:
 	$(PYTHON) tests/browser_smoke.py
 	$(PYTHON) tests/browser_sequence.py
 	$(PYTHON) tests/browser_packet.py
+	$(PYTHON) tests/browser_range.py
 
 preview:
 	$(PYTHON) -m http.server 8097 --bind 127.0.0.1

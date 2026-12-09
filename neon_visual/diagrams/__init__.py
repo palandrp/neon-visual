@@ -10,6 +10,10 @@ def validate(tile):
     def fail(reason):
         raise DiagramError(f"{tile['id']}: {reason}")
 
+    if kind == 'segmented-range':
+        _validate_segmented_range(tile, fail)
+        return
+
     if kind == 'packet-header':
         _validate_packet(tile, fail)
         return
@@ -121,3 +125,28 @@ def _validate_packet(tile, fail):
         for key in ('label', 'short_label', 'detail'):
             if key in field and not field[key].strip():
                 fail(f'packet {key} must not be blank')
+
+
+def _validate_segmented_range(tile, fail):
+    # Normalize both interval conventions to exclusive upper bounds.
+    extra = int(tile['interval'] == 'inclusive')
+    start, stop = tile['domain']['start'], tile['domain']['end'] + extra
+    if start >= stop:
+        fail('range domain must have positive length')
+    previous = start
+    seen = set()
+    for segment in tile['segments']:
+        left, right = segment['start'], segment['end'] + extra
+        if segment['id'] in seen:
+            fail('duplicate range segment id')
+        seen.add(segment['id'])
+        if left >= right:
+            fail('range segment must have positive length')
+        if left < start or right > stop:
+            fail('range segment outside domain')
+        if left < previous:
+            fail('range segments must be ordered and non-overlapping')
+        previous = right
+        for key in ('label', 'detail'):
+            if key in segment and not segment[key].strip():
+                fail(f'range {key} must not be blank')
