@@ -23,6 +23,7 @@ browser-test:
 	$(PYTHON) tests/browser_packet.py
 	$(PYTHON) tests/browser_range.py
 	$(PYTHON) tests/browser_chart_annotations.py
+	$(PYTHON) tests/browser_preview.py
 
 preview:
-	$(PYTHON) -m http.server 8097 --bind 127.0.0.1
+	$(PYTHON) scripts/preview.py

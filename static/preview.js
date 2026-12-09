@@ -7,7 +7,7 @@ async function preview() {
   const current = ++request;
   const status = document.querySelector('#status');
   try {
-    const response = await fetch(`examples/${name}.json`);
+    const response = await fetch(`examples/${name}.json`, {cache: 'no-store'});
     if (!response.ok) throw new Error('Fixture unavailable');
     const doc = await response.json();
     if (current !== request) return;
