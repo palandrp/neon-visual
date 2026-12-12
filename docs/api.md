@@ -98,3 +98,38 @@ columns and a nonnegative vertical pixel gap. The result contains `height` and
 `placements` in input order, each with `column` (zero-based), `y` (CSS pixels),
 `span` and `height`. The selected packing is no taller than sequential row
 packing of the same rectangles.
+
+## Semantic composition
+
+Load `static/semantic-layout.js` after the sheet layout resources.
+
+```javascript
+const stop = NEONSheetLayout.observe(container, {
+  planner: NEONSemanticLayout.compose
+});
+```
+
+`compose(items, columns, gap, context)` returns a sheet plan in the same
+format as `pack`. It preserves spans, heights and reading order. The
+bounded search scores sheet height, consecutive-tile proximity, group
+proximity, focal position and the positions of the first and last tiles.
+The ordered packing is included in the search. A semantic plan may be
+taller than that packing.
+
+`context` contains `columnWidth` and `columnGap` in CSS pixels (defaults
+160 and `gap`). The observer supplies these values and each item's `kind`
+(tile type). By default, the largest diagram, chart, flow or levels tile
+is the focal element. A custom planner callback may supply a `group`
+(string) or `importance` (number from 0 to 1) per item before calling
+`compose`. Focal selection maximizes importance multiplied by measured area;
+without an explicit importance, visual types receive weight 1 and other
+types weight 0. Group proximity is evaluated
+between consecutive members of the same group. These hints are not tile
+DSL fields. Without group hints only the existing narrative order supplies
+relationships.
+
+`evaluate(items, columns, gap, plan, context)` scores a valid plan for the
+same rectangles using the supplied hints. The result contains dimensionless
+`heightRatio` (relative to `pack`), `route`, `groups`, `focus`, `anchors`
+and `cost`. Lower cost is preferred. The score is a heuristic, not a
+reading-order validator or a guarantee of minimum sheet height.

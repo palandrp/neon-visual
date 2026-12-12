@@ -46,7 +46,8 @@ const NEONSheetLayout = (() => {
     }
   }
 
-  function observe(root) {
+  function observe(root, {planner=pack}={}) {
+    if (typeof planner!=='function') throw new TypeError('Expected a sheet planner');
     if (!root?.isConnected || !root.matches('.ex-grid') || mounts.has(root)) {
       throw new TypeError('A mounted, unmanaged visual grid is required');
     }
@@ -85,7 +86,8 @@ const NEONSheetLayout = (() => {
         tile.style.setProperty('--ex-sheet-width',`${Math.floor(widths[spans[i]-1])}px`);
         NEONTileLayout.optimize(tile);
       }
-      return {columns:tracks.length,gap:Math.ceil(rowGap),spans};
+      return {columns:tracks.length,gap:Math.ceil(rowGap),spans,
+        columnWidth:Math.min(...tracks),columnGap:gap};
     }
 
     function run() {
@@ -104,7 +106,9 @@ const NEONSheetLayout = (() => {
       if (heights.some(h=>h<=0)) { dirty=true; return; }
       const key=heights.join(',');
       if (key===signature) return;
-      const plan=pack(heights.map((height,i)=>({height,span:grid.spans[i]})),grid.columns,grid.gap);
+      const items=heights.map((height,i)=>({height,span:grid.spans[i],
+        kind:Array.from(children[i].classList).find(name=>name.startsWith('ex-type-'))?.slice(8)}));
+      const plan=planner(items,grid.columns,grid.gap,{columnWidth:grid.columnWidth,columnGap:grid.columnGap});
       const edges=[...new Set([0,plan.height,...plan.placements.flatMap(p=>[p.y,p.y+p.height])])].sort((a,b)=>a-b);
       const lines=new Map(edges.map((edge,i)=>[edge,i+1]));
       root.style.setProperty('--ex-sheet-rows',edges.slice(1).map((edge,i)=>`${edge-edges[i]}px`).join(' '));
