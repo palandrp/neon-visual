@@ -1,0 +1,24 @@
+.ex-layout-probe{position:fixed;inset:0 auto auto 0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.ex-layout-probe>.ex-tile{box-sizing:border-box;max-width:none;min-width:0;height:auto;max-height:none;grid-column:auto}
+.ex-tile.ex-layout-active{display:block;align-self:start;min-width:0;overflow-wrap:anywhere}
+.ex-layout-active>header{min-width:0}
+.ex-layout-active>header h2{min-width:0}
+.ex-layout-active .ex-list{align-content:start}
+.ex-layout-active.ex-layout-list>.ex-list{grid-template-columns:repeat(var(--ex-layout-columns),minmax(0,1fr));align-items:start}
+.ex-layout-active.ex-layout-horizontal>:is(.ex-flow,.ex-levels){display:flex;flex-direction:row}
+.ex-layout-active.ex-layout-horizontal :is(.ex-flow,.ex-levels) .ex-item:not(:last-child)::after{display:block;content:'›';right:-8px;top:38%;bottom:auto}
+.ex-layout-active.ex-layout-vertical>:is(.ex-flow,.ex-levels){display:grid;grid-template-columns:minmax(0,1fr)}
+.ex-layout-active.ex-layout-vertical :is(.ex-flow,.ex-levels) .ex-item{margin-block-start:0}
+.ex-layout-active.ex-layout-vertical :is(.ex-flow,.ex-levels) .ex-item:not(:last-child)::after{display:block;content:'↓';right:50%;top:auto;bottom:-12px}
+.ex-layout-active.ex-layout-graphic :is(.ex-diagram-svg,.ex-graph,.ex-chart-svg:not(.ex-chart-annotated)){width:var(--ex-layout-vector-width);height:auto;max-width:none;min-width:0;max-height:none;min-height:0}
+.ex-layout-pair{display:grid;gap:10px;align-items:start;min-width:0;grid-template-columns:minmax(0,1fr) minmax(0,var(--ex-layout-side));grid-template-areas:'primary secondary'}
+.ex-layout-side-left .ex-layout-pair{grid-template-columns:minmax(0,var(--ex-layout-side)) minmax(0,1fr);grid-template-areas:'secondary primary'}
+.ex-layout-primary{grid-area:primary;min-width:0}
+.ex-layout-secondary{grid-area:secondary;min-width:0}
+.ex-layout-secondary :is(.ex-chart-legend,.ex-chart-annotations,.ex-packet-legend,.ex-range-legend){margin-top:0}
+.ex-layout-secondary .ex-chart-legend{display:grid;grid-template-columns:minmax(0,1fr)}
+.ex-layout-secondary>.ex-caption{padding-top:0}
+.ex-layout-active>.ex-chart-donut{display:block}
+.ex-layout-active>.ex-chart-donut svg{display:block;margin-inline:auto}
+.ex-layout-active .ex-chart-donut .ex-chart-legend{min-width:0}
+.ex-layout-primary>.ex-diagram-scroll,.ex-layout-primary>.ex-chart-scroll{min-width:0;max-width:100%}

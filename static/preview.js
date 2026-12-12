@@ -1,6 +1,14 @@
 'use strict';
 const fixtures = new Set(['devops','devops.ru','sre','sre.ru','diagram_fixture','chart_fixture','sequence_tcp','sequence_tcp.ru','sequence_oauth','sequence_oauth.ru','packet_fixture','packet_fixture.ru','range_fixture','range_fixture.ru','chart_annotations','chart_annotations.ru']);
 let request = 0;
+let stopLayout = null;
+function updateLayout() {
+  stopLayout?.();
+  stopLayout = null;
+  if (document.querySelector('#adaptive-layout').checked) {
+    stopLayout = NEONTileLayout.observe(document.querySelector('#tiles'));
+  }
+}
 async function preview() {
   const name = document.querySelector('#fixture').value;
   if (!fixtures.has(name)) return;
@@ -13,11 +21,15 @@ async function preview() {
     if (current !== request) return;
     document.querySelector('#title').textContent = doc.title;
     document.querySelector('#subtitle').textContent = doc.subtitle;
+    stopLayout?.();
+    stopLayout = null;
     document.querySelector('#tiles').innerHTML = doc.tiles.map((tile,index)=>NEONVisual.renderTile(tile,index)).join('');
+    updateLayout();
     status.textContent = `${doc.tiles.length} tiles · bundled fixture`;
   } catch (error) {
     if (current === request) status.textContent = 'Cannot render fixture: ' + error.message;
   }
 }
 document.querySelector('#fixture').addEventListener('change',preview);
+document.querySelector('#adaptive-layout').addEventListener('change',updateLayout);
 preview();

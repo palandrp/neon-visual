@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const {choose}=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../static/tile-layout.js'),'utf8')+'\nNEONTileLayout;');
+const candidate=(fields={})=>Object.freeze({width:600,height:200,overflowX:0,slack:0,valid:true,...fields});
+assert.equal(choose([]),null);
+assert.equal(choose([candidate({valid:false})]),null);
+const tall=candidate({height:300}),short=candidate({height:120}),scroll=candidate({height:60,overflowX:1}),invalid=candidate({height:10,valid:false});
+assert.equal(choose([tall,short,scroll,invalid]),short);
+assert.equal(choose([candidate({slack:20}),candidate({slack:1})]).slack,1);
+assert.equal(choose([tall,tall]),tall);
+assert.throws(()=>choose([tall,candidate({width:800})]),/one width/);
+console.log('Tile candidate selection: PASS');

@@ -4,5 +4,5 @@
   "note": "Standalone release; consumer integration must be verified separately.",
   "visual_api": 1,
   "visual_schema_version": 1,
-  "visual_version": "0.1.4"
+  "visual_version": "0.1.5"
 }

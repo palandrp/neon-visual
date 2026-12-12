@@ -16,6 +16,7 @@ test:
 	node tests/test_charts.js
 	node tests/test_chart_annotations.js
 	node tests/test_tile_dispatch.js
+	node tests/test_tile_layout.js
 
 browser-test:
 	$(PYTHON) tests/browser_smoke.py
@@ -24,6 +25,7 @@ browser-test:
 	$(PYTHON) tests/browser_range.py
 	$(PYTHON) tests/browser_chart_annotations.py
 	$(PYTHON) tests/browser_preview.py
+	$(PYTHON) tests/browser_tile_layout.py
 
 preview:
 	$(PYTHON) scripts/preview.py
