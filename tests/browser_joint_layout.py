@@ -124,6 +124,54 @@ def geometry(page):
     settle(page)
     assert page.locator('.ex-sheet-active,.ex-sheet-tile,.ex-layout-active,.ex-layout-probe').count()==0
     print('Mixed content: PASS (24 tiles, 3 viewports, preserved text)')
+    page.add_style_tag(content=(ROOT/'static/diagrams.css').read_text(encoding='utf-8'))
+    check_native_width(page)
+
+
+def check_native_width(page):
+    page.set_viewport_size({'width':1920,'height':1080})
+    page.evaluate('''()=>{
+      const grid=document.querySelector('#tiles');grid.replaceChildren();
+      const tile=document.createElement('section');
+      tile.className='ex-tile ex-span-2 ex-type-sequence';
+      tile.innerHTML='<header><h2>Native diagram</h2></header>'+
+        '<div class="ex-diagram-scroll ex-sequence-scroll" tabindex="0" role="region" aria-label="Native diagram">'+
+        '<svg class="ex-sequence-svg" width="1100" height="200" viewBox="0 0 1100 200">'+
+        '<text x="20" y="30">Start</text><text x="1000" y="30">End</text></svg></div>';
+      grid.append(tile);
+      window.stopSheet=NEONSheetLayout.observe(grid,{jointPlanner:NEONJointLayout.compose});
+    }''')
+    settle(page)
+    region=page.locator('.ex-sequence-scroll')
+    assert region.evaluate('el=>el.scrollWidth===el.clientWidth'), 'avoidable diagram scroll'
+    bounds(page)
+    page.set_viewport_size({'width':390,'height':844})
+    settle(page)
+    assert region.evaluate('el=>el.scrollWidth>el.clientWidth'), 'native width must be preserved'
+    assert region.evaluate('el=>{el.scrollLeft=el.scrollWidth;return el.scrollLeft+el.clientWidth>=el.scrollWidth-1}')
+    bounds(page)
+    page.set_viewport_size({'width':1920,'height':1080})
+    settle(page)
+    assert region.evaluate('el=>el.scrollWidth===el.clientWidth')
+    page.evaluate('stopSheet()')
+    print('Native diagram: PASS (wider span discovery, narrow-screen scroll, resize)')
+
+
+def check_avoidable_scroll(page):
+    problems=page.evaluate('''()=>{
+      const grid=document.querySelector('#tiles'), errors=[];
+      const regions='.ex-diagram-scroll,.ex-graph-scroll,.ex-chart-scroll,.ex-table-scroll';
+      for(const tile of grid.children){
+        const overflow=Array.from(tile.querySelectorAll(regions)).reduce((n,el)=>
+          n+Math.max(0,el.scrollWidth-el.clientWidth),0);
+        if(!overflow)continue;
+        const widths=[Math.floor(tile.offsetWidth),Math.floor(grid.clientWidth)];
+        const valid=NEONTileLayout.measure(tile,widths).filter(c=>c.valid);
+        if(valid.some(c=>c.overflowX===0))errors.push(tile.querySelector('h2').textContent);
+      }
+      return errors;
+    }''')
+    assert not problems, ('avoidable internal scrolling',problems)
 
 
 def gallery(page, offline):
@@ -151,6 +199,7 @@ def gallery(page, offline):
                 settle(page)
                 bounds(page)
                 check_tiles(page,doc)
+                check_avoidable_scroll(page)
             page.uncheck('#joint-layout')
             settle(page)
             assert page.locator('.ex-sheet-active,.ex-sheet-tile,.ex-layout-active').count()==0

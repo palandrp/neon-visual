@@ -28,6 +28,15 @@ assert.equal(joint.compose([],12,7).height,0);
 assert.throws(()=>joint.compose([item(2,50,[variant(13,10)])],12,7),/Invalid tile variant/);
 assert.throws(()=>joint.compose([item(2,50,[variant(2,0)])],12,7),/Invalid tile variant/);
 assert.throws(()=>joint.compose([item(2,50,[variant(2,10,{slack:-1})])],12,7),/Invalid tile variant/);
+// A shorter but scrolling graphic must not replace a fully visible one.
+const native=[item(4,250,[variant(2,50,{overflowX:400}),variant(6,250)],{kind:'cycle'}),item(6,60)];
+assert.equal(joint.compose(native,12,7,context).placements[0].overflowX,0);
+// The original width may also scroll; use the best available wider variant.
+const widened=[item(2,250,[variant(4,250,{overflowX:90}),variant(6,250)],{overflowX:300,kind:'cycle'}),item(6,60)];
+assert.equal(joint.compose(widened,12,7,context).placements[0].span,6);
+// Scroll remains available when every candidate requires it.
+const narrow=[item(1,100,[variant(1,100,{overflowX:100})],{overflowX:250})];
+assert.equal(joint.compose(narrow,1,7,context).placements[0].overflowX,100);
 const bad={height:plan.height,placements:plan.placements.map(p=>({...p,column:0,y:0}))};
 assert.throws(()=>score(sample,12,7,bad),/Overlapping joint plan/);
 // Identical widths and heights: opening a vertical hole raises underfill.
@@ -48,9 +57,14 @@ for(let i=0;i<48;i++){
   const result=joint.compose(items,columns,gap,context);
   assert.equal(JSON.stringify(result),JSON.stringify(joint.compose(items,columns,gap,context)));
   const cost=score(items,columns,gap,result).cost;
-  assert(cost<=Math.min(score(items,columns,gap,a).cost,score(items,columns,gap,b).cost)+1e-12);
+  const minima=items.map(t=>Math.min(t.overflowX,...t.variants.map(v=>v.overflowX)));
+  for(const baseline of [a,b]){
+    if(baseline.placements.every((p,j)=>p.overflowX===minima[j]))
+      assert(cost<=score(items,columns,gap,baseline).cost+1e-12);
+  }
   for(const [j,p] of result.placements.entries()){
     const expected=p.variant?items[j].variants[p.variant-1]:items[j];
+    assert.equal(p.overflowX,minima[j]);
     assert.equal(p.height,expected.height);assert.equal(p.span,expected.span);
     assert(p.column>=0&&p.column+p.span<=columns&&p.y>=0&&p.y+p.height<=result.height);
     for(const q of result.placements.slice(0,j)){

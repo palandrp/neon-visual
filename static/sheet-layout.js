@@ -56,22 +56,29 @@ const NEONSheetLayout = (() => {
     const options=[...new Set([span,span-1,span+1,Math.floor(span*.6),Math.ceil(span*1.6)]
       .map(n=>Math.max(minSpan,Math.min(columns,n))).concat(span))]
       .filter(n=>n===span || widths[n-1]>=250);
-    const measured=NEONTileLayout.measure(tile,options.map(n=>widths[n-1]));
-    const choices=[];
-    for(const n of options) {
-      const valid=measured.filter(c=>c.width===widths[n-1]&&c.valid);
-      const local=NEONTileLayout.choose(valid);
-      const compact=valid.reduce((best,c)=>!best || c.height<best.height ||
-        (c.height===best.height && c.overflowX<best.overflowX)?c:best,null);
-      for(const candidate of new Set([local,compact])) {
-        if(candidate)choices.push({span:n,height:candidate.height+1,overflowX:candidate.overflowX,
-          slack:candidate.slack,layout:candidate});
-      }
+    function measure(spans) {
+      const measured=NEONTileLayout.measure(tile,spans.map(n=>widths[n-1]));
+      return spans.flatMap(n=>{
+        const valid=measured.filter(c=>c.width===widths[n-1]&&c.valid);
+        const local=NEONTileLayout.choose(valid);
+        if(!local) return [];
+        // Compactness only distinguishes layouts with equal scroll requirements.
+        const compact=valid.filter(c=>c.overflowX===local.overflowX).reduce((best,c)=>
+          c.height<best.height?c:best,local);
+        return [...new Set([local,compact])].map(candidate=>({span:n,height:candidate.height+1,
+          overflowX:candidate.overflowX,slack:candidate.slack,layout:candidate}));
+      });
     }
-    // Prefer the responsive span as the reference; fall back to the nearest
-    // valid width when that span has no valid internal layout.
+    const choices=measure(options);
+    // A native graphic may require more width than the initial span search offers.
+    if(!choices.some(c=>c.overflowX===0)) {
+      const remaining=widths.map((_,i)=>i+1).filter(n=>!options.includes(n));
+      if(remaining.length) choices.push(...measure(remaining));
+    }
     const reference=choices.reduce((best,c)=>!best || Math.abs(c.span-span)<Math.abs(best.span-span)?c:best,null);
-    return {reference,variants:choices.filter(c=>c!==reference)};
+    const variants=choices.filter(c=>c!==reference).sort((a,b)=>
+      a.overflowX-b.overflowX || Math.abs(a.span-span)-Math.abs(b.span-span) || a.height-b.height).slice(0,10);
+    return {reference,variants};
   }
 
   function observe(root, {planner=pack,jointPlanner=null}={}) {

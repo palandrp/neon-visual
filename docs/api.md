@@ -144,11 +144,12 @@ const stop = NEONSheetLayout.observe(container, {
 });
 ```
 
-The observer measures candidate widths near the responsive span and supplies
-up to two valid internal configurations per width. It selects width, internal
-layout and position together. Spans in the document remain unchanged. DOM
-order is preserved; visual origin order is a scored preference on multicolumn
-sheets and is preserved on single-column sheets. Sheet height follows content.
+The observer measures candidate widths near the responsive span and extends
+the search to the remaining grid widths if none permits a scroll-free layout.
+It selects width, internal layout and position together. Document spans
+and DOM order are unchanged. Visual origin order is a preference on
+multicolumn sheets and is preserved on single-column sheets. Sheet height
+follows content.
 Cleanup and resize behavior are the same as for sheet layout.
 
 `NEONJointLayout.compose(items, columns, gap, context)` accepts the sheet items
@@ -156,8 +157,9 @@ and context described above, with an additional `variants` array (0–10 per
 item). Each variant contains `span`, `height`, `overflowX`, `slack` and an
 optional `layout` value. The original item is variant 0; subsequent variants
 are numbered from 1. The plan retains the selected variant and its `layout`
-value in each placement. The original geometric and semantic packings are
-included in the search.
+value in each placement. For each tile, only variants with the lowest
+`overflowX` are eligible. Geometric and semantic packings of eligible
+variants are included in the search.
 
 `NEONJointLayout.evaluate(items, columns, gap, plan, context)` validates plan
 geometry and scores it relative to the original items. In addition to semantic

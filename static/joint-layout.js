@@ -80,14 +80,21 @@ const NEONJointLayout = (() => {
 
   function compose(items, columns, gap, context={}) {
     const {base,choices,evaluate}=setup(items,columns,gap,context);
+    // Geometry must not introduce avoidable internal scrolling.
+    const eligible=choices.map(options=>{
+      const minimum=Math.min(...options.map(t=>t.overflowX??0));
+      return options.filter(t=>(t.overflowX??0)===minimum);
+    });
     if (!base.length) return {height:0,placements:[]};
-    const compact=NEONSheetLayout.pack(choices.map(c=>c[0]),columns,gap);
-    const semantic=NEONSemanticLayout.compose(choices.map(c=>c[0]),columns,gap,context);
+    const initial=eligible.map((options,i)=>options.reduce((best,t)=>
+      Math.abs(t.span-base[i].span)<Math.abs(best.span-base[i].span)?t:best));
+    const compact=NEONSheetLayout.pack(initial,columns,gap);
+    const semantic=NEONSemanticLayout.compose(initial,columns,gap,context);
     let best=[compact,semantic].reduce((a,b)=>evaluate(a.placements,true).cost<=evaluate(b.placements,true).cost?a:b);
     if (columns===1) return best;
     let beam=[{placements:[],cost:0}];
-    for(const [i,options] of choices.entries()){
-      const complete=i===choices.length-1,next=[];
+    for(const [i,options] of eligible.entries()){
+      const complete=i===eligible.length-1,next=[];
       for(const state of beam){
         const prev=state.placements.at(-1), sorted=[...state.placements].sort((a,b)=>a.y-b.y);
         for(const item of options) for(let column=0;column+item.span<=columns;column++){
