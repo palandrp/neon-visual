@@ -110,5 +110,11 @@ const NEONSemanticLayout = (() => {
     });
     return metrics(placements,model(items,columns,gap,context),baseline.height,true);
   }
-  return Object.freeze({compose,evaluate});
+  function scorer(items, columns, gap, context={}) {
+    const baseline=NEONSheetLayout.pack(items,columns,gap);
+    const m=model(items,columns,gap,context);
+    return Object.freeze({referenceHeight:baseline.height,focalIndex:m.focal,
+      score:(placements,complete=true)=>metrics(placements,m,baseline.height,complete)});
+  }
+  return Object.freeze({compose,evaluate,scorer});
 })();

@@ -133,3 +133,41 @@ same rectangles using the supplied hints. The result contains dimensionless
 `heightRatio` (relative to `pack`), `route`, `groups`, `focus`, `anchors`
 and `cost`. Lower cost is preferred. The score is a heuristic, not a
 reading-order validator or a guarantee of minimum sheet height.
+
+## Joint layout
+
+Load `static/joint-layout.js` after the semantic layout resources.
+
+```javascript
+const stop = NEONSheetLayout.observe(container, {
+  jointPlanner: NEONJointLayout.compose
+});
+```
+
+The observer measures candidate widths near the responsive span and supplies
+up to two valid internal configurations per width. It selects width, internal
+layout and position together. Spans in the document remain unchanged. DOM
+order is preserved; visual origin order is a scored preference on multicolumn
+sheets and is preserved on single-column sheets. Sheet height follows content.
+Cleanup and resize behavior are the same as for sheet layout.
+
+`NEONJointLayout.compose(items, columns, gap, context)` accepts the sheet items
+and context described above, with an additional `variants` array (0–10 per
+item). Each variant contains `span`, `height`, `overflowX`, `slack` and an
+optional `layout` value. The original item is variant 0; subsequent variants
+are numbered from 1. The plan retains the selected variant and its `layout`
+value in each placement. The original geometric and semantic packings are
+included in the search.
+
+`NEONJointLayout.evaluate(items, columns, gap, plan, context)` validates plan
+geometry and scores it relative to the original items. In addition to semantic
+metrics, it returns `order` (fraction of inverted origin pairs), `underfill`
+(normalized vertical gaps within occupied columns), `emptyRatio` (unused
+fraction of the sheet rectangle), `radial` (size-weighted distance penalty),
+`overflow`, `slack` and `widthChange`. All are dimensionless. A lower score is
+preferred; the bounded search does not guarantee a global optimum.
+
+`NEONSemanticLayout.scorer(items, columns, gap, context)` exposes the fixed
+`referenceHeight`, `focalIndex` (−1 if absent) and `score(placements, complete)`
+for scoring prevalidated partial or complete placements against the same
+reference geometry. The `complete` flag defaults to `true`.

@@ -1,0 +1,136 @@
+'use strict';
+const NEONJointLayout = (() => {
+  const BEAM = 16;
+  const bottom = placements => placements.reduce((h,p)=>Math.max(h,p.y+p.height),0);
+  const overlapX = (a,b) => a.column < b.column+b.span && b.column < a.column+a.span;
+
+  function setup(items, columns, gap, context) {
+    if (!Array.isArray(items)) throw new TypeError('Invalid joint items');
+    const base = items.map(({variants,...item})=>item);
+    const semantic = NEONSemanticLayout.scorer(base,columns,gap,context);
+    const columnWidth = context.columnWidth ?? 160, columnGap = context.columnGap ?? gap;
+    const pitch = columnWidth+columnGap, width = columns*pitch-columnGap;
+    const reference = Math.max(1,semantic.referenceHeight);
+    const area = t => (t.span*pitch-columnGap)*t.height;
+    const baseArea = base.map(area), maxArea = Math.max(1,...baseArea);
+    const choices = items.map((item,i)=>{
+      const original = {...base[i],variant:0};
+      if (!Array.isArray(item.variants) || item.variants.length>10 ||
+          [item.overflowX??0,item.slack??0].some(n=>!Number.isFinite(n)||n<0)) throw new TypeError('Invalid tile variants');
+      return [original,...item.variants.map((v,j)=>{
+        if (!Number.isInteger(v.span) || v.span<1 || v.span>columns ||
+            !Number.isFinite(v.height) || v.height<=0 ||
+            !Number.isFinite(v.overflowX) || v.overflowX<0 ||
+            !Number.isFinite(v.slack) || v.slack<0) throw new TypeError('Invalid tile variant');
+        const {span,height,overflowX,slack,layout}=v;
+        return {...base[i],span,height,overflowX,slack,layout,variant:j+1};
+      })];
+    });
+
+    function evaluate(placed, complete) {
+      const n=placed.length, h=bottom(placed);
+      if (!n) return {cost:0,heightRatio:0,focus:0,route:0,groups:0,anchors:0,order:0,underfill:0,emptyRatio:0,radial:0,overflow:0,slack:0,widthChange:0};
+      const metrics=semantic.score(placed,complete);
+      let inversions=0, overflow=0, slack=0, radial=0, widthChange=0, used=0;
+      const ends=Array(columns).fill(0), occupied=Array(columns).fill(0), counts=Array(columns).fill(0);
+      const targetHeight=complete?h:Math.max(h,reference);
+      for (const [i,p] of placed.entries()) {
+        overflow+=(p.overflowX||0)/width;
+        slack+=(p.slack||0)/(width*reference);
+        widthChange+=Math.abs(p.span-base[i].span)/columns;
+        const distance=Math.abs((p.column*pitch+(p.span*pitch-columnGap)/2)/width-.5)+
+          Math.abs((p.y+p.height/2)/Math.max(1,targetHeight)-.5);
+        // Use reference sizes so shrinking a tile cannot change its semantic rank.
+        const weight=baseArea[i]/maxArea;
+        radial+=weight*distance+(1-weight)*Math.max(0,.35-distance)*.35;
+        for(let j=0;j<i;j++) {
+          const q=placed[j];
+          if(p.y<q.y || (p.y===q.y && p.column<q.column)) inversions++;
+        }
+        used+=area(p);
+        for(let c=p.column;c<p.column+p.span;c++){
+          ends[c]=Math.max(ends[c],p.y+p.height);occupied[c]+=p.height;counts[c]++;
+        }
+      }
+      // Empty space below the top edge and between tiles, excluding row gaps.
+      // This is a column-wise estimate, not a test for topologically closed holes.
+      const unused=ends.reduce((sum,end,c)=>sum+Math.max(0,end-occupied[c]-Math.max(0,counts[c]-1)*gap),0);
+      const underfill=unused/(columns*reference), order=inversions/Math.max(1,base.length*(base.length-1)/2);
+      const emptyRatio=Math.max(0,1-used/(width*h));
+      radial/=base.length; widthChange/=base.length;
+      // All terms are dimensionless and refer to the same original geometry.
+      const cost=metrics.cost+1.2*metrics.focus+.5*radial+1.5*underfill+
+        2.5*order+2.0*overflow+.45*slack+.12*widthChange+.45*emptyRatio;
+      return {...metrics,order,underfill,emptyRatio,radial,overflow,slack,widthChange,cost};
+    }
+    return {base,choices,evaluate};
+  }
+
+  // The first collision-free origin at or after a lower bound in one column.
+  function firstY(placed, item, column, start, gap) {
+    let y=start;
+    const p={...item,column};
+    for (const q of placed) {
+      if(!overlapX(p,q))continue;
+      if (y+item.height+gap<=q.y) break;
+      if (y<q.y+q.height+gap) y=q.y+q.height+gap;
+    }
+    return y;
+  }
+
+  function compose(items, columns, gap, context={}) {
+    const {base,choices,evaluate}=setup(items,columns,gap,context);
+    if (!base.length) return {height:0,placements:[]};
+    const compact=NEONSheetLayout.pack(choices.map(c=>c[0]),columns,gap);
+    const semantic=NEONSemanticLayout.compose(choices.map(c=>c[0]),columns,gap,context);
+    let best=[compact,semantic].reduce((a,b)=>evaluate(a.placements,true).cost<=evaluate(b.placements,true).cost?a:b);
+    if (columns===1) return best;
+    let beam=[{placements:[],cost:0}];
+    for(const [i,options] of choices.entries()){
+      const complete=i===choices.length-1,next=[];
+      for(const state of beam){
+        const prev=state.placements.at(-1), sorted=[...state.placements].sort((a,b)=>a.y-b.y);
+        for(const item of options) for(let column=0;column+item.span<=columns;column++){
+          const ordered=prev?prev.y+(column<prev.column?Math.max(1,gap):0):0;
+          for(const y of new Set([firstY(sorted,item,column,0,gap),
+                                   firstY(sorted,item,column,ordered,gap)])){
+            const placements=[...state.placements,{...item,column,y}];
+            next.push({placements,cost:evaluate(placements,complete).cost});
+          }
+        }
+      }
+      next.sort((a,b)=>a.cost-b.cost);
+      // Identical paths can arise through different parent states. Keep distinct plans.
+      const keys=new Set();beam=[];
+      for(const state of next){
+        const key=state.placements.map(p=>`${p.variant}:${p.column}:${p.y}`).join(';');
+        if(keys.has(key))continue;
+        keys.add(key);beam.push(state);if(beam.length===BEAM)break;
+      }
+      // Keep a baseline prefix even when its partial score is poor.
+      const prefix=best.placements.slice(0,i+1);
+      beam.push({placements:prefix,cost:evaluate(prefix,complete).cost});
+    }
+    for(const state of beam){
+      if(state.cost<evaluate(best.placements,true).cost)best={height:bottom(state.placements),placements:state.placements};
+    }
+    return best;
+  }
+
+  function evaluate(items, columns, gap, plan, context={}) {
+    const m=setup(items,columns,gap,context);
+    if (!Array.isArray(plan?.placements) || plan.placements.length!==items.length) throw new TypeError('Invalid joint plan');
+    const placed=plan.placements.map((p,i)=>{
+      const option=m.choices[i][p.variant];
+      if(!Number.isInteger(p.variant) || !option || p.span!==option.span || p.height!==option.height || !Number.isInteger(p.column) ||
+          p.column<0 || p.column+p.span>columns || !Number.isFinite(p.y) || p.y<0) throw new TypeError('Invalid joint plan');
+      return {...option,column:p.column,y:p.y};
+    });
+    for(const [i,p] of placed.entries()) for(const q of placed.slice(0,i)){
+      if(overlapX(p,q)&&p.y<q.y+q.height+gap&&q.y<p.y+p.height+gap)throw new TypeError('Overlapping joint plan');
+    }
+    if(plan.height!==bottom(placed))throw new TypeError('Invalid joint height');
+    return m.evaluate(placed,true);
+  }
+  return Object.freeze({compose,evaluate});
+})();

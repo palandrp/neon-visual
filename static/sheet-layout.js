@@ -46,8 +46,38 @@ const NEONSheetLayout = (() => {
     }
   }
 
-  function observe(root, {planner=pack}={}) {
-    if (typeof planner!=='function') throw new TypeError('Expected a sheet planner');
+  function assignWidth(tile,width) {
+    tile.classList.add('ex-sheet-tile');
+    tile.style.setProperty('--ex-sheet-width',`${width}px`);
+  }
+
+  function measureChoices(tile,span,widths) {
+    const columns=widths.length, minSpan=Math.min(2,columns);
+    const options=[...new Set([span,span-1,span+1,Math.floor(span*.6),Math.ceil(span*1.6)]
+      .map(n=>Math.max(minSpan,Math.min(columns,n))).concat(span))]
+      .filter(n=>n===span || widths[n-1]>=250);
+    const measured=NEONTileLayout.measure(tile,options.map(n=>widths[n-1]));
+    const choices=[];
+    for(const n of options) {
+      const valid=measured.filter(c=>c.width===widths[n-1]&&c.valid);
+      const local=NEONTileLayout.choose(valid);
+      const compact=valid.reduce((best,c)=>!best || c.height<best.height ||
+        (c.height===best.height && c.overflowX<best.overflowX)?c:best,null);
+      for(const candidate of new Set([local,compact])) {
+        if(candidate)choices.push({span:n,height:candidate.height+1,overflowX:candidate.overflowX,
+          slack:candidate.slack,layout:candidate});
+      }
+    }
+    // Prefer the responsive span as the reference; fall back to the nearest
+    // valid width when that span has no valid internal layout.
+    const reference=choices.reduce((best,c)=>!best || Math.abs(c.span-span)<Math.abs(best.span-span)?c:best,null);
+    return {reference,variants:choices.filter(c=>c!==reference)};
+  }
+
+  function observe(root, {planner=pack,jointPlanner=null}={}) {
+    if (typeof planner!=='function' || (jointPlanner!==null && typeof jointPlanner!=='function')) {
+      throw new TypeError('Expected a sheet planner');
+    }
     if (!root?.isConnected || !root.matches('.ex-grid') || mounts.has(root)) {
       throw new TypeError('A mounted, unmanaged visual grid is required');
     }
@@ -81,13 +111,43 @@ const NEONSheetLayout = (() => {
         return widths.findIndex(w=>Math.abs(w-width)<=2)+1;
       });
       if (spans.some(span=>!span || widths[span-1]<1)) return null;
-      for (const [i,tile] of children.entries()) {
-        tile.classList.add('ex-sheet-tile');
-        tile.style.setProperty('--ex-sheet-width',`${Math.floor(widths[spans[i]-1])}px`);
-        NEONTileLayout.optimize(tile);
-      }
-      return {columns:tracks.length,gap:Math.ceil(rowGap),spans,
+      const grid={columns:tracks.length,gap:Math.ceil(rowGap),spans,
         columnWidth:Math.min(...tracks),columnGap:gap};
+      const context={columnWidth:grid.columnWidth,columnGap:grid.columnGap};
+      const pixelWidths=widths.map(Math.floor);
+      const items=[];
+      for (const [i,tile] of children.entries()) {
+        const span=spans[i], width=pixelWidths[span-1];
+        if (!jointPlanner) {
+          assignWidth(tile,width);
+          NEONTileLayout.optimize(tile);
+          continue;
+        }
+        const {reference,variants}=measureChoices(tile,span,pixelWidths);
+        const kind=Array.from(tile.classList).find(name=>name.startsWith('ex-type-'))?.slice(8);
+        const baseSpan=reference?.span??span;
+        assignWidth(tile,pixelWidths[baseSpan-1]);
+        if(reference)NEONTileLayout.apply(tile,reference.layout);
+        spans[i]=baseSpan;
+        items.push({kind,span:baseSpan,height:Math.ceil(tile.getBoundingClientRect().height),
+          overflowX:reference?.overflowX??Math.max(0,tile.scrollWidth-tile.clientWidth),
+          slack:reference?.slack??0,layout:reference?.layout??null,variants});
+      }
+      if (jointPlanner && items.length) {
+        const plan=jointPlanner(items,grid.columns,grid.gap,context);
+        for(const [i,p] of plan.placements.entries()) {
+          const tile=children[i];
+          assignWidth(tile,pixelWidths[p.span-1]);
+          if(p.layout)NEONTileLayout.apply(tile,p.layout);else NEONTileLayout.reset(tile);
+          grid.spans[i]=p.span;
+        }
+        const actual=children.map(tile=>Math.ceil(tile.getBoundingClientRect().height));
+        // Keep the selected widths even if the host's styles change a measured height.
+        // Repack the live rectangles rather than permitting an overlap.
+        grid.plan=actual.some((height,i)=>height>plan.placements[i].height)?
+          pack(actual.map((height,i)=>({height,span:grid.spans[i]})),grid.columns,grid.gap):plan;
+      }
+      return grid;
     }
 
     function run() {
@@ -98,7 +158,9 @@ const NEONSheetLayout = (() => {
       }
       const width=size();
       if (!width || !root.getClientRects().length || view.matchMedia('print').matches) { dirty=true; return; }
-      if (dirty || width!==lastWidth) {
+      const changed=jointPlanner && grid && signature &&
+        children.map(tile=>Math.ceil(tile.getBoundingClientRect().height)).join(',')!==signature;
+      if (dirty || width!==lastWidth || changed) {
         lastWidth=width; dirty=false; grid=prepare(); signature='';
       }
       if (!grid || !children.length) return;
@@ -108,7 +170,7 @@ const NEONSheetLayout = (() => {
       if (key===signature) return;
       const items=heights.map((height,i)=>({height,span:grid.spans[i],
         kind:Array.from(children[i].classList).find(name=>name.startsWith('ex-type-'))?.slice(8)}));
-      const plan=planner(items,grid.columns,grid.gap,{columnWidth:grid.columnWidth,columnGap:grid.columnGap});
+      const plan=grid.plan || planner(items,grid.columns,grid.gap,{columnWidth:grid.columnWidth,columnGap:grid.columnGap});
       const edges=[...new Set([0,plan.height,...plan.placements.flatMap(p=>[p.y,p.y+p.height])])].sort((a,b)=>a-b);
       const lines=new Map(edges.map((edge,i)=>[edge,i+1]));
       root.style.setProperty('--ex-sheet-rows',edges.slice(1).map((edge,i)=>`${edge-edges[i]}px`).join(' '));

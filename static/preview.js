@@ -5,12 +5,16 @@ let stopLayout = null;
 function updateLayout() {
   stopLayout?.();
   stopLayout = null;
-  const semantic = document.querySelector('#semantic-layout').checked;
+  const joint = document.querySelector('#joint-layout').checked;
+  const semantic = document.querySelector('#semantic-layout');
   const sheet = document.querySelector('#adaptive-sheet');
   const adaptive = document.querySelector('#adaptive-layout');
-  sheet.disabled = semantic;
-  adaptive.disabled = semantic || sheet.checked;
-  if (semantic) {
+  semantic.disabled = joint;
+  sheet.disabled = joint || semantic.checked;
+  adaptive.disabled = joint || semantic.checked || sheet.checked;
+  if (joint) {
+    stopLayout = NEONSheetLayout.observe(document.querySelector('#tiles'), {jointPlanner:NEONJointLayout.compose});
+  } else if (semantic.checked) {
     stopLayout = NEONSheetLayout.observe(document.querySelector('#tiles'), {planner:NEONSemanticLayout.compose});
   } else if (sheet.checked) {
     stopLayout = NEONSheetLayout.observe(document.querySelector('#tiles'));
@@ -43,4 +47,5 @@ document.querySelector('#fixture').addEventListener('change',preview);
 document.querySelector('#adaptive-layout').addEventListener('change',updateLayout);
 document.querySelector('#adaptive-sheet').addEventListener('change',updateLayout);
 document.querySelector('#semantic-layout').addEventListener('change',updateLayout);
+document.querySelector('#joint-layout').addEventListener('change',updateLayout);
 preview();

@@ -19,6 +19,7 @@ test:
 	node tests/test_tile_layout.js
 	node tests/test_sheet_layout.js
 	node tests/test_semantic_layout.js
+	node tests/test_joint_layout.js
 
 browser-test:
 	$(PYTHON) tests/browser_smoke.py
@@ -30,6 +31,7 @@ browser-test:
 	$(PYTHON) tests/browser_tile_layout.py
 	$(PYTHON) tests/browser_sheet_layout.py
 	$(PYTHON) tests/browser_semantic_layout.py
+	$(PYTHON) tests/browser_joint_layout.py
 
 preview:
 	$(PYTHON) scripts/preview.py
