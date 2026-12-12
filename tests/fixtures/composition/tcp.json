@@ -1,0 +1,1259 @@
+{
+  "schema_version": 1,
+  "id": "tcp-reliable-data-transmission",
+  "title": "TCP — Transmission Control Protocol",
+  "subtitle": "Reliable byte-stream delivery: connections, acknowledgments, flow and congestion control.",
+  "language": "en",
+  "tags": [
+    "tcp",
+    "networking",
+    "transport",
+    "osi",
+    "congestion-control"
+  ],
+  "sources": [
+    "TCP_ Reliable Data Transmission Infographic.webp",
+    "RFC 5681 — TCP Congestion Control, sections 2–3.1 (send-window clarification): https://www.rfc-editor.org/rfc/rfc5681.html"
+  ],
+  "tiles": [
+    {
+      "id": "stack",
+      "type": "list",
+      "span": 3,
+      "tone": "cyan",
+      "icon": "lucide:layers",
+      "title": "Purpose and protocol stack",
+      "items": [
+        {
+          "label": "TCP · transport",
+          "body": "Connection-oriented reliable, ordered, full-duplex byte stream over IP.",
+          "tone": "cyan",
+          "icon": "lucide:network"
+        },
+        {
+          "label": "OSI · 7 layers",
+          "body": "L7 application → L6 presentation → L5 session → L4 transport (TCP) → L3 network (IP) → L2 data link → L1 physical.",
+          "tone": "blue",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "TCP/IP · 4 layers",
+          "body": "Application (HTTP, SSH) → transport (TCP) → Internet (IP) → network access. TCP runs over IPv4 or IPv6.",
+          "tone": "blue",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "Why TCP",
+          "body": "Masks IP loss, duplicates and reordering with ACKs, retransmissions, flow and congestion control.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Applications",
+          "body": "HTTP/HTTPS, SSH, SMTP, IMAP, POP3, PostgreSQL, MySQL.",
+          "tone": "neutral",
+          "icon": "lucide:server"
+        }
+      ]
+    },
+    {
+      "id": "header",
+      "type": "packet-header",
+      "title": "TCP header · historical NS layout",
+      "span": 6,
+      "tone": "cyan",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "source-port",
+            "bits": 16,
+            "label": "Source Port",
+            "tone": "blue",
+            "detail": "Source transport port."
+          },
+          {
+            "id": "destination-port",
+            "bits": 16,
+            "label": "Destination Port",
+            "tone": "blue",
+            "detail": "Destination transport port."
+          }
+        ],
+        [
+          {
+            "id": "sequence-number",
+            "bits": 32,
+            "label": "Sequence Number",
+            "tone": "cyan",
+            "detail": "Byte sequence number (ISN when SYN is set)."
+          }
+        ],
+        [
+          {
+            "id": "ack-number",
+            "bits": 32,
+            "label": "Acknowledgment Number",
+            "tone": "cyan",
+            "detail": "Next expected byte when ACK is set."
+          }
+        ],
+        [
+          {
+            "id": "data-offset",
+            "bits": 4,
+            "label": "Data Offset",
+            "tone": "green",
+            "detail": "Header length in 32-bit words.",
+            "short_label": "DOFF"
+          },
+          {
+            "id": "reserved",
+            "bits": 3,
+            "label": "Reserved",
+            "tone": "neutral",
+            "detail": "Reserved bits in the historical source layout.",
+            "short_label": "Rsv"
+          },
+          {
+            "id": "flags",
+            "bits": 9,
+            "label": "Flags",
+            "tone": "pink",
+            "detail": "Historical source layout includes NS; SYN, ACK, FIN, RST, PSH, URG, ECE, CWR are the other eight bits."
+          },
+          {
+            "id": "window-size",
+            "bits": 16,
+            "label": "Window Size",
+            "tone": "green",
+            "detail": "Advertised receive window (before any negotiated scaling)."
+          }
+        ],
+        [
+          {
+            "id": "checksum",
+            "bits": 16,
+            "label": "Checksum",
+            "tone": "blue",
+            "detail": "Integrity check over TCP segment and IP pseudo-header."
+          },
+          {
+            "id": "urgent-pointer",
+            "bits": 16,
+            "label": "Urgent Pointer",
+            "tone": "blue",
+            "detail": "Urgent data pointer, significant when URG is set."
+          }
+        ]
+      ],
+      "tail": {
+        "id": "options",
+        "label": "Options and padding",
+        "tone": "amber",
+        "min_bytes": 0,
+        "max_bytes": 40,
+        "step_bytes": 4,
+        "detail": "MSS, Window Scale, SACK Permitted, Timestamps and other options; padding aligns the header to a 32-bit boundary."
+      },
+      "caption": "Historical layout: 3 reserved bits and 9 control bits including NS. Options and padding are variable-length.",
+      "icon": "lucide:file-text"
+    },
+    {
+      "id": "flags",
+      "type": "list",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:flag",
+      "title": "Control flags · source layout",
+      "items": [
+        {
+          "label": "SYN",
+          "body": "Synchronize initial sequence numbers; establish a connection.",
+          "tone": "blue",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "ACK",
+          "body": "Acknowledgment Number is valid.",
+          "tone": "green",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "FIN",
+          "body": "Sender has finished sending data; orderly close.",
+          "tone": "amber",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "RST",
+          "body": "Reset connection; e.g. error or closed port.",
+          "tone": "red",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "PSH",
+          "body": "Request prompt delivery of data to the application.",
+          "tone": "pink",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "URG",
+          "body": "Urgent Pointer is significant.",
+          "tone": "pink",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "ECE",
+          "body": "ECN congestion indication (established connection).",
+          "tone": "cyan",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "CWR",
+          "body": "Sender indicates congestion-window reduction.",
+          "tone": "cyan",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "NS",
+          "body": "Historical ECN-nonce bit; shown as rare in the source.",
+          "tone": "neutral",
+          "icon": "lucide:flag"
+        }
+      ]
+    },
+    {
+      "id": "handshake",
+      "title": "Connection establishment · 3-way handshake",
+      "tone": "blue",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Active open"
+        },
+        {
+          "id": "server",
+          "label": "Server",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Passive open; e.g. port 80"
+        }
+      ],
+      "messages": [
+        {
+          "id": "syn",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "SYN · Seq=x",
+          "tone": "blue"
+        },
+        {
+          "id": "syn-ack",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "SYN + ACK · Seq=y, Ack=x+1",
+          "tone": "green"
+        },
+        {
+          "id": "ack",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK · Ack=y+1",
+          "tone": "blue",
+          "detail": "Both sides know the initial sequence numbers."
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "ESTABLISHED",
+        "tone": "green",
+        "detail": "Data exchange can begin. ISN is a 32-bit pseudorandom initial sequence number; sequence numbers identify bytes in the stream."
+      }
+    },
+    {
+      "id": "loss-example",
+      "title": "Loss and retransmission · example",
+      "tone": "amber",
+      "icon": "lucide:repeat",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Sender",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Receiver",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "first",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=100",
+          "tone": "blue"
+        },
+        {
+          "id": "lost",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "red",
+          "detail": "Lost",
+          "outcome": "lost"
+        },
+        {
+          "id": "out-of-order",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=201, Len=100",
+          "tone": "blue",
+          "detail": "Out of order"
+        },
+        {
+          "id": "dup-ack-1",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Duplicate ACK"
+        },
+        {
+          "id": "dup-ack-2",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Duplicate ACK"
+        },
+        {
+          "id": "retransmit",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "pink",
+          "detail": "Retransmission"
+        },
+        {
+          "id": "cumulative-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=301",
+          "tone": "green",
+          "detail": "Bytes 1–300 received in order."
+        }
+      ],
+      "caption": "Two duplicate ACKs are shown; the retransmission trigger is not specified. Classical fast retransmit requires three duplicate ACKs.",
+      "numbering": "steps"
+    },
+    {
+      "id": "window-example",
+      "title": "Data transfer and window ACK",
+      "tone": "cyan",
+      "icon": "lucide:package",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Sender",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Receiver",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "data-1",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-2",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-3",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=2001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "window-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=3001, rwnd=8192",
+          "tone": "green"
+        }
+      ],
+      "caption": "ACK=3001 confirms receipt through byte 3000; rwnd=8192 advertises available receive capacity.",
+      "numbering": "steps"
+    },
+    {
+      "id": "reliability",
+      "type": "list",
+      "span": 4,
+      "tone": "green",
+      "icon": "lucide:shield-check",
+      "title": "Reliability and ordering",
+      "items": [
+        {
+          "label": "Sequence Number",
+          "body": "Numbers bytes; enables ordering and loss detection.",
+          "tone": "cyan",
+          "icon": "lucide:list-ordered"
+        },
+        {
+          "label": "Cumulative ACK",
+          "body": "Reports the next expected byte, acknowledging all preceding bytes.",
+          "tone": "green",
+          "icon": "lucide:check-check"
+        },
+        {
+          "label": "Retransmission",
+          "body": "When ACK is absent until RTO (retransmission timeout), retransmit the segment.",
+          "tone": "amber",
+          "icon": "lucide:repeat"
+        },
+        {
+          "label": "Duplicate ACKs",
+          "body": "Repeated ACK for the same next byte indicates a gap; typically 3 duplicates trigger fast retransmit.",
+          "tone": "amber",
+          "icon": "lucide:refresh-cw"
+        },
+        {
+          "label": "Out-of-order data",
+          "body": "Buffer early-arriving segments until missing data arrives.",
+          "tone": "blue",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Byte stream",
+          "body": "No message boundaries; application framing uses lengths, delimiters, etc.",
+          "tone": "pink",
+          "icon": "lucide:arrow-left-right"
+        }
+      ]
+    },
+    {
+      "type": "segmented-range",
+      "id": "sender-window",
+      "title": "TCP sender window · earlier snapshot",
+      "span": 4,
+      "tone": "cyan",
+      "interval": "inclusive",
+      "domain": {
+        "start": 1,
+        "end": 4000
+      },
+      "unit": "B",
+      "segments": [
+        {
+          "id": "acked-1",
+          "start": 1,
+          "end": 1000,
+          "label": "Acknowledged",
+          "tone": "green"
+        },
+        {
+          "id": "acked-2",
+          "start": 1001,
+          "end": 2000,
+          "label": "Acknowledged",
+          "tone": "green"
+        },
+        {
+          "id": "in-flight",
+          "start": 2001,
+          "end": 3000,
+          "label": "In flight",
+          "tone": "amber"
+        },
+        {
+          "id": "eligible",
+          "start": 3001,
+          "end": 4000,
+          "label": "Eligible to send",
+          "tone": "neutral"
+        }
+      ],
+      "caption": "Later ACK=3001 acknowledges bytes 1–3000 and advertises rwnd=8192; this strip does not represent that advertised window.",
+      "continuation": "both",
+      "icon": "lucide:package"
+    },
+    {
+      "id": "window",
+      "type": "list",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:move-horizontal",
+      "title": "Sliding window and flow control",
+      "items": [
+        {
+          "label": "Sliding window",
+          "body": "Send several segments without waiting for each ACK, within the permitted volume.",
+          "tone": "cyan",
+          "icon": "lucide:move-horizontal"
+        },
+        {
+          "label": "In-flight data",
+          "body": "Bytes sent but not yet acknowledged.",
+          "tone": "amber",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "rwnd · receive window",
+          "body": "Receiver advertises how many bytes it can accept.",
+          "tone": "green",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Cumulative ACK",
+          "body": "ACK=3001 means bytes 1–3000 were received.",
+          "tone": "green",
+          "icon": "lucide:check-check"
+        },
+        {
+          "label": "Pipelining",
+          "body": "Several segments in flight improve link utilization.",
+          "tone": "blue",
+          "icon": "lucide:arrow-left-right"
+        }
+      ]
+    },
+    {
+      "id": "congestion",
+      "type": "list",
+      "span": 4,
+      "tone": "pink",
+      "icon": "lucide:activity",
+      "title": "Congestion control",
+      "items": [
+        {
+          "label": "cwnd",
+          "body": "Sender congestion window: amount considered safe for the network.",
+          "tone": "cyan",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Slow start",
+          "body": "Rapid, approximately exponential growth (often doubles per RTT) until ssthresh or loss.",
+          "tone": "green",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Congestion avoidance",
+          "body": "Approximately linear growth (≈ +1 MSS per RTT in classic Reno) after ssthresh.",
+          "tone": "blue",
+          "icon": "lucide:chart-line"
+        },
+        {
+          "label": "Fast retransmit / recovery",
+          "body": "3 duplicate ACKs trigger prompt retransmission; cwnd reduced, typically toward ssthresh.",
+          "tone": "amber",
+          "icon": "lucide:repeat"
+        },
+        {
+          "label": "Effective send window",
+          "body": "send_window = min(rwnd, cwnd).",
+          "tone": "pink",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "RTT and loss",
+          "body": "RTT estimates RTO and affects growth rate; loss or ECN signals congestion and reduces cwnd.",
+          "tone": "red",
+          "icon": "lucide:timer"
+        }
+      ]
+    },
+    {
+      "id": "cwnd",
+      "type": "chart",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:chart-line",
+      "title": "cwnd (MSS) vs RTT · illustrative",
+      "chart_type": "line",
+      "unit": "MSS",
+      "data_kind": "illustrative",
+      "source": "TCP_ Reliable Data Transmission Infographic.webp",
+      "caption": "Approximate visual reconstruction, not measured data. Source shows slow start, congestion avoidance, then a drop near RTT 12 and fast recovery. Zero at origin is schematic, not a TCP initial cwnd.",
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "series": [
+        {
+          "label": "cwnd",
+          "tone": "cyan",
+          "values": [
+            0,
+            1.5,
+            3.5,
+            7.5,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            11,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "x_axis": "Time (RTT)",
+      "y_axis": "cwnd (MSS)",
+      "regions": [
+        {
+          "id": "slow-start",
+          "start_index": 0,
+          "end_index": 4,
+          "label": "Slow start",
+          "tone": "amber"
+        },
+        {
+          "id": "avoidance",
+          "start_index": 4,
+          "end_index": 12,
+          "label": "Congestion avoidance",
+          "tone": "green"
+        },
+        {
+          "id": "recovery",
+          "start_index": 12,
+          "end_index": 16,
+          "label": "Fast recovery",
+          "tone": "red"
+        }
+      ],
+      "events": [
+        {
+          "id": "window-reduction",
+          "index": 12,
+          "series_index": 0,
+          "label": "Window reduction",
+          "tone": "red",
+          "detail": "Approximate event position."
+        }
+      ]
+    },
+    {
+      "id": "mechanisms",
+      "type": "list",
+      "span": 4,
+      "tone": "cyan",
+      "icon": "lucide:settings",
+      "title": "Practical TCP mechanisms",
+      "items": [
+        {
+          "label": "MSS",
+          "body": "Maximum Segment Size: maximum TCP payload (no headers); advertised during handshake, e.g. 1460 bytes for Ethernet/IPv4.",
+          "tone": "blue",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Window Scale",
+          "body": "Extends rwnd beyond 65,535 bytes; scale multiplier 2^s, s ≤ 14; important for high-bandwidth paths.",
+          "tone": "green",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "SACK",
+          "body": "Selective acknowledgment: identifies received byte ranges; speeds recovery from multiple losses.",
+          "tone": "pink",
+          "icon": "lucide:check-check"
+        },
+        {
+          "label": "Timestamps · TSval/TSecr",
+          "body": "Improve RTT estimates and protect against old duplicate segments (PAWS).",
+          "tone": "blue",
+          "icon": "lucide:timer"
+        },
+        {
+          "label": "Keepalive",
+          "body": "Periodic probes on idle connections help detect dead peers.",
+          "tone": "cyan",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Nagle",
+          "body": "Combines small application writes into larger segments to reduce overhead; can increase latency (often disabled for latency-sensitive workloads).",
+          "tone": "amber",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Delayed ACK",
+          "body": "Receiver may delay ACK (source example: up to ~200 ms) to acknowledge several segments.",
+          "tone": "amber",
+          "icon": "lucide:clock"
+        },
+        {
+          "label": "PMTU",
+          "body": "Path MTU discovery (IPv4 DF + ICMP Fragmentation Needed); select MSS, typically PMTU − 40 bytes with basic IPv4/TCP headers.",
+          "tone": "red",
+          "icon": "lucide:route"
+        },
+        {
+          "label": "ECN",
+          "body": "Explicit congestion notification without loss: IP marking, TCP ECE/CWR.",
+          "tone": "pink",
+          "icon": "lucide:flag"
+        }
+      ]
+    },
+    {
+      "id": "state-graph",
+      "type": "graph",
+      "span": 4,
+      "tone": "cyan",
+      "icon": "lucide:git-branch",
+      "title": "TCP lifecycle · typical paths",
+      "nodes": [
+        {
+          "id": "listen",
+          "x": 25,
+          "y": 2,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "LISTEN"
+          ]
+        },
+        {
+          "id": "closed-start",
+          "x": 445,
+          "y": 2,
+          "w": 130,
+          "h": 28,
+          "tone": "neutral",
+          "lines": [
+            "CLOSED"
+          ]
+        },
+        {
+          "id": "syn-received",
+          "x": 25,
+          "y": 40,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "SYN-RECEIVED"
+          ]
+        },
+        {
+          "id": "syn-sent",
+          "x": 445,
+          "y": 40,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "SYN-SENT"
+          ]
+        },
+        {
+          "id": "established",
+          "x": 225,
+          "y": 78,
+          "w": 150,
+          "h": 28,
+          "tone": "green",
+          "lines": [
+            "ESTABLISHED"
+          ]
+        },
+        {
+          "id": "fin-wait-1",
+          "x": 25,
+          "y": 115,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "FIN-WAIT-1"
+          ]
+        },
+        {
+          "id": "close-wait",
+          "x": 445,
+          "y": 115,
+          "w": 130,
+          "h": 28,
+          "tone": "amber",
+          "lines": [
+            "CLOSE-WAIT"
+          ]
+        },
+        {
+          "id": "fin-wait-2",
+          "x": 25,
+          "y": 152,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "FIN-WAIT-2"
+          ]
+        },
+        {
+          "id": "last-ack",
+          "x": 445,
+          "y": 152,
+          "w": 130,
+          "h": 28,
+          "tone": "amber",
+          "lines": [
+            "LAST-ACK"
+          ]
+        },
+        {
+          "id": "time-wait",
+          "x": 25,
+          "y": 190,
+          "w": 130,
+          "h": 28,
+          "tone": "cyan",
+          "lines": [
+            "TIME-WAIT"
+          ]
+        },
+        {
+          "id": "closed-end",
+          "x": 225,
+          "y": 190,
+          "w": 150,
+          "h": 28,
+          "tone": "neutral",
+          "lines": [
+            "CLOSED"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "listen",
+          "to": "syn-received"
+        },
+        {
+          "from": "closed-start",
+          "to": "syn-sent"
+        },
+        {
+          "from": "syn-received",
+          "to": "established"
+        },
+        {
+          "from": "syn-sent",
+          "to": "established"
+        },
+        {
+          "from": "established",
+          "to": "fin-wait-1"
+        },
+        {
+          "from": "established",
+          "to": "close-wait"
+        },
+        {
+          "from": "fin-wait-1",
+          "to": "fin-wait-2"
+        },
+        {
+          "from": "fin-wait-2",
+          "to": "time-wait"
+        },
+        {
+          "from": "close-wait",
+          "to": "last-ack"
+        },
+        {
+          "from": "last-ack",
+          "to": "closed-end"
+        },
+        {
+          "from": "time-wait",
+          "to": "closed-end"
+        }
+      ],
+      "caption": "Left: passive open, active close; right: active open, passive close. Open and close choices are independent. LAST-ACK → CLOSED corrects the source; simultaneous close and other transitions omitted."
+    },
+    {
+      "id": "close",
+      "title": "Orderly close · four-way exchange",
+      "tone": "green",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Active close"
+        },
+        {
+          "id": "server",
+          "label": "Server",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Passive close"
+        }
+      ],
+      "messages": [
+        {
+          "id": "fin-1",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "FIN",
+          "tone": "blue",
+          "detail": "Client initiates close."
+        },
+        {
+          "id": "ack-1",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "ACK",
+          "tone": "green"
+        },
+        {
+          "id": "fin-2",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "FIN",
+          "tone": "blue"
+        },
+        {
+          "id": "ack-2",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK",
+          "tone": "green"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "Client: TIME-WAIT",
+        "tone": "cyan",
+        "detail": "Wait 2 × MSL (Maximum Segment Lifetime; source example: 60–120 s); allows retransmitted FIN to be acknowledged and old delayed segments to expire before connection reuse."
+      }
+    },
+    {
+      "id": "states",
+      "type": "table",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:list-ordered",
+      "title": "Principal TCP states",
+      "headers": [
+        "State",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "LISTEN",
+          "Waiting for incoming connections."
+        ],
+        [
+          "SYN-SENT",
+          "SYN sent; waiting for SYN+ACK."
+        ],
+        [
+          "SYN-RECEIVED",
+          "SYN received, SYN+ACK sent; awaiting ACK."
+        ],
+        [
+          "ESTABLISHED",
+          "Connection established; data exchange."
+        ],
+        [
+          "FIN-WAIT-1",
+          "FIN sent; waiting for ACK or peer FIN."
+        ],
+        [
+          "FIN-WAIT-2",
+          "Own FIN acknowledged; waiting for peer FIN."
+        ],
+        [
+          "CLOSE-WAIT",
+          "Peer FIN received; local application has not closed."
+        ],
+        [
+          "LAST-ACK",
+          "Reply FIN sent; waiting for ACK."
+        ],
+        [
+          "TIME-WAIT",
+          "Wait 2 × MSL before final removal."
+        ],
+        [
+          "CLOSED",
+          "Connection closed."
+        ]
+      ]
+    },
+    {
+      "id": "commands",
+      "type": "table",
+      "span": 3,
+      "tone": "blue",
+      "icon": "lucide:terminal",
+      "title": "Diagnostics · Linux tools",
+      "headers": [
+        "Command",
+        "Purpose"
+      ],
+      "rows": [
+        [
+          "ss -tin",
+          "Active TCP sockets: state, addresses, cwnd/rwnd, RTT, retransmissions, timers."
+        ],
+        [
+          "tcpdump -i eth0 tcp",
+          "Capture TCP (SYN/ACK/FIN, retransmissions, etc.)."
+        ],
+        [
+          "tshark … / Wireshark",
+          "Analyze streams, flags, RTT and windows; tshark is CLI."
+        ],
+        [
+          "iperf3",
+          "Measure TCP throughput with streams/parallelism."
+        ],
+        [
+          "nc -vz host 80",
+          "Simple TCP connection / port availability check."
+        ],
+        [
+          "curl -v",
+          "Verbose HTTP(S) request: connection establishment, TLS, etc."
+        ],
+        [
+          "traceroute / tracepath",
+          "Route / path MTU diagnosis; common modes use ICMP/UDP, not necessarily TCP."
+        ]
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "type": "list",
+      "span": 3,
+      "tone": "amber",
+      "icon": "lucide:triangle-alert",
+      "title": "Typical failures and interpretation",
+      "items": [
+        {
+          "label": "Connection timeout",
+          "body": "No ACK/response: filtering, firewall or unavailable host/port.",
+          "tone": "red",
+          "icon": "lucide:timer"
+        },
+        {
+          "label": "SYN drops",
+          "body": "SYN receives no SYN+ACK; check firewall/IPS, overload or DoS.",
+          "tone": "red",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "Peer RST",
+          "body": "Connection reset: closed port, policy or application failure.",
+          "tone": "red",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "Zero window",
+          "body": "Receiver advertises rwnd=0 (cannot accept more); wait for Window Update.",
+          "tone": "amber",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Retransmissions",
+          "body": "Possible loss or long delay; frequent retransmissions lower throughput.",
+          "tone": "amber",
+          "icon": "lucide:repeat"
+        },
+        {
+          "label": "MTU / PMTU black hole",
+          "body": "Packets with DF above path MTU disappear if ICMP Fragmentation Needed is blocked; stalls, large segments retransmitted.",
+          "tone": "pink",
+          "icon": "lucide:route"
+        },
+        {
+          "label": "High RTT / loss",
+          "body": "Both reduce throughput: slower cwnd growth or frequent reductions.",
+          "tone": "blue",
+          "icon": "lucide:activity"
+        }
+      ]
+    },
+    {
+      "id": "tcp-vs-udp",
+      "type": "table",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:arrow-left-right",
+      "title": "TCP vs UDP",
+      "headers": [
+        "Characteristic",
+        "TCP",
+        "UDP"
+      ],
+      "rows": [
+        [
+          "Transfer",
+          "Byte stream",
+          "Datagrams"
+        ],
+        [
+          "Connection",
+          "Yes · 3-way handshake",
+          "No"
+        ],
+        [
+          "Reliability",
+          "ACK + retransmission",
+          "Best effort"
+        ],
+        [
+          "Ordering",
+          "Yes",
+          "No; reordering possible"
+        ],
+        [
+          "Flow control",
+          "Yes · rwnd",
+          "No"
+        ],
+        [
+          "Congestion control",
+          "Yes · cwnd, slow start, etc.",
+          "No built-in control"
+        ],
+        [
+          "Header overhead",
+          "20+ bytes (without options: 20)",
+          "8 bytes"
+        ],
+        [
+          "Applications",
+          "HTTP(S), SSH, SMTP, IMAP, databases",
+          "DNS, DHCP, VoIP, streaming, online games"
+        ]
+      ]
+    },
+    {
+      "id": "takeaways",
+      "type": "list",
+      "span": 3,
+      "tone": "green",
+      "icon": "lucide:circle-check",
+      "title": "Key takeaways",
+      "items": [
+        {
+          "label": "Reliable stream",
+          "body": "TCP delivers a reliable byte stream between applications.",
+          "tone": "cyan",
+          "icon": "lucide:database"
+        },
+        {
+          "label": "Ordering",
+          "body": "Sequence numbers and ACKs preserve delivery order.",
+          "tone": "blue",
+          "icon": "lucide:list-ordered"
+        },
+        {
+          "label": "Send window",
+          "body": "min(rwnd, cwnd) limits outstanding data, not throughput itself; rate also depends on RTT and application.",
+          "tone": "green",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Loss and RTT",
+          "body": "Directly affect throughput through congestion control.",
+          "tone": "amber",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "No message boundaries",
+          "body": "Application frames the continuous byte stream.",
+          "tone": "pink",
+          "icon": "lucide:arrow-left-right"
+        },
+        {
+          "label": "Diagnostics",
+          "body": "Inspect SYN/ACK/FIN/RST, windows rwnd/cwnd and retransmissions.",
+          "tone": "blue",
+          "icon": "lucide:search"
+        }
+      ]
+    }
+  ]
+}

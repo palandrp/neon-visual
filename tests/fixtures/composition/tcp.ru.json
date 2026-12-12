@@ -1,0 +1,1263 @@
+{
+  "schema_version": 1,
+  "id": "tcp-reliable-data-transmission--l10n--ru",
+  "title": "TCP — Transmission Control Protocol",
+  "subtitle": "Надёжная потоковая доставка: соединения, подтверждения, управление потоком и перегрузкой.",
+  "language": "ru",
+  "tags": [
+    "tcp",
+    "networking",
+    "transport",
+    "osi",
+    "congestion-control"
+  ],
+  "sources": [
+    "TCP_ Reliable Data Transmission Infographic.webp",
+    "RFC 5681 — TCP Congestion Control, sections 2–3.1 (send-window clarification): https://www.rfc-editor.org/rfc/rfc5681.html"
+  ],
+  "tiles": [
+    {
+      "id": "stack",
+      "type": "list",
+      "span": 3,
+      "tone": "cyan",
+      "icon": "lucide:layers",
+      "title": "Назначение и место в стеке",
+      "items": [
+        {
+          "label": "TCP · транспорт",
+          "body": "Надёжный упорядоченный полнодуплексный поток байтов поверх IP с установлением соединения.",
+          "tone": "cyan",
+          "icon": "lucide:network"
+        },
+        {
+          "label": "OSI · 7 уровней",
+          "body": "L7 прикладной → L6 представления → L5 сеансовый → L4 транспортный (TCP) → L3 сетевой (IP) → L2 канальный → L1 физический.",
+          "tone": "blue",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "TCP/IP · 4 уровня",
+          "body": "Прикладной (HTTP, SSH) → транспортный (TCP) → Internet (IP) → сетевой доступ. TCP работает поверх IPv4 или IPv6.",
+          "tone": "blue",
+          "icon": "lucide:layers"
+        },
+        {
+          "label": "Зачем TCP",
+          "body": "Скрывает потери, дубликаты и переупорядочивание IP с помощью ACK, ретрансляций, управления потоком и перегрузкой.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Применения",
+          "body": "HTTP/HTTPS, SSH, SMTP, IMAP, POP3, PostgreSQL, MySQL.",
+          "tone": "neutral",
+          "icon": "lucide:server"
+        }
+      ]
+    },
+    {
+      "id": "header",
+      "type": "packet-header",
+      "title": "Заголовок TCP · исторический формат NS",
+      "span": 6,
+      "tone": "cyan",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "source-port",
+            "bits": 16,
+            "label": "Порт источника",
+            "tone": "blue",
+            "detail": "Транспортный порт отправителя."
+          },
+          {
+            "id": "destination-port",
+            "bits": 16,
+            "label": "Порт назначения",
+            "tone": "blue",
+            "detail": "Транспортный порт получателя."
+          }
+        ],
+        [
+          {
+            "id": "sequence-number",
+            "bits": 32,
+            "label": "Sequence Number",
+            "tone": "cyan",
+            "detail": "Порядковый номер байта (ISN при установленном SYN)."
+          }
+        ],
+        [
+          {
+            "id": "ack-number",
+            "bits": 32,
+            "label": "Acknowledgment Number",
+            "tone": "cyan",
+            "detail": "Следующий ожидаемый байт при установленном ACK."
+          }
+        ],
+        [
+          {
+            "id": "data-offset",
+            "bits": 4,
+            "label": "Data Offset",
+            "tone": "green",
+            "detail": "Длина заголовка в 32-битных словах.",
+            "short_label": "DOFF"
+          },
+          {
+            "id": "reserved",
+            "bits": 3,
+            "label": "Reserved",
+            "tone": "neutral",
+            "detail": "Зарезервированные биты в историческом формате исходника.",
+            "short_label": "Rsv"
+          },
+          {
+            "id": "flags",
+            "bits": 9,
+            "label": "Флаги",
+            "tone": "pink",
+            "detail": "Исторический формат включает NS; остальные восемь битов — SYN, ACK, FIN, RST, PSH, URG, ECE, CWR."
+          },
+          {
+            "id": "window-size",
+            "bits": 16,
+            "label": "Размер окна",
+            "tone": "green",
+            "detail": "Объявленное окно приёма (до применения согласованного масштабирования)."
+          }
+        ],
+        [
+          {
+            "id": "checksum",
+            "bits": 16,
+            "label": "Контрольная сумма",
+            "tone": "blue",
+            "detail": "Контроль целостности TCP-сегмента и псевдозаголовка IP."
+          },
+          {
+            "id": "urgent-pointer",
+            "bits": 16,
+            "label": "Urgent Pointer",
+            "tone": "blue",
+            "detail": "Указатель срочных данных, значим при установленном URG."
+          }
+        ]
+      ],
+      "tail": {
+        "id": "options",
+        "label": "Опции и заполнение",
+        "tone": "amber",
+        "min_bytes": 0,
+        "max_bytes": 40,
+        "step_bytes": 4,
+        "detail": "MSS, Window Scale, SACK Permitted, Timestamps и другие опции; заполнение выравнивает заголовок по границе 32 бит."
+      },
+      "caption": "Исторический формат: 3 резервных бита и 9 управляющих битов, включая NS. Options и padding имеют переменную длину.",
+      "icon": "lucide:file-text"
+    },
+    {
+      "id": "flags",
+      "type": "list",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:flag",
+      "title": "Управляющие флаги · схема источника",
+      "items": [
+        {
+          "label": "SYN",
+          "body": "Синхронизация начальных номеров; установка соединения.",
+          "tone": "blue",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "ACK",
+          "body": "Поле Acknowledgment Number действительно.",
+          "tone": "green",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "FIN",
+          "body": "Отправитель завершил передачу данных; штатное закрытие.",
+          "tone": "amber",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "RST",
+          "body": "Сброс соединения; например, ошибка или закрытый порт.",
+          "tone": "red",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "PSH",
+          "body": "Запрос незамедлительной доставки данных приложению.",
+          "tone": "pink",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "URG",
+          "body": "Поле Urgent Pointer действительно.",
+          "tone": "pink",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "ECE",
+          "body": "Индикация перегрузки ECN (установленное соединение).",
+          "tone": "cyan",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "CWR",
+          "body": "Отправитель сообщает об уменьшении окна перегрузки.",
+          "tone": "cyan",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "NS",
+          "body": "Исторический бит ECN-nonce; в источнике указан как редко используемый.",
+          "tone": "neutral",
+          "icon": "lucide:flag"
+        }
+      ]
+    },
+    {
+      "id": "handshake",
+      "title": "Установка соединения · 3-way handshake",
+      "tone": "blue",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Клиент",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Активное открытие"
+        },
+        {
+          "id": "server",
+          "label": "Сервер",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Пассивное открытие; порт 80 (пример)"
+        }
+      ],
+      "messages": [
+        {
+          "id": "syn",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "SYN · Seq=x",
+          "tone": "blue"
+        },
+        {
+          "id": "syn-ack",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "SYN + ACK · Seq=y, Ack=x+1",
+          "tone": "green"
+        },
+        {
+          "id": "ack",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK · Ack=y+1",
+          "tone": "blue",
+          "detail": "Обе стороны знают начальные номера."
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "ESTABLISHED",
+        "tone": "green",
+        "detail": "Можно передавать данные. ISN — 32-битный псевдослучайный начальный номер; sequence numbers нумеруют байты потока."
+      }
+    },
+    {
+      "id": "loss-example",
+      "title": "Потеря и ретрансляция · пример",
+      "tone": "amber",
+      "icon": "lucide:repeat",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Отправитель",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Получатель",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "first",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=100",
+          "tone": "blue"
+        },
+        {
+          "id": "lost",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "red",
+          "detail": "Потерян",
+          "outcome": "lost"
+        },
+        {
+          "id": "out-of-order",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=201, Len=100",
+          "tone": "blue",
+          "detail": "Вне порядка"
+        },
+        {
+          "id": "dup-ack-1",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Дубликат ACK"
+        },
+        {
+          "id": "dup-ack-2",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=101",
+          "tone": "green",
+          "detail": "Дубликат ACK"
+        },
+        {
+          "id": "retransmit",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=101, Len=100",
+          "tone": "pink",
+          "detail": "Ретрансляция"
+        },
+        {
+          "id": "cumulative-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=301",
+          "tone": "green",
+          "detail": "Байты 1–300 получены по порядку."
+        }
+      ],
+      "caption": "Показаны два дубликата ACK; причина ретрансляции не указана. Классический fast retransmit требует три дубликата ACK.",
+      "numbering": "steps"
+    },
+    {
+      "id": "window-example",
+      "title": "Передача данных и ACK окна",
+      "tone": "cyan",
+      "icon": "lucide:package",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Отправитель",
+          "tone": "blue",
+          "icon": "lucide:laptop"
+        },
+        {
+          "id": "receiver",
+          "label": "Получатель",
+          "tone": "green",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "data-1",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-2",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=1001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "data-3",
+          "kind": "message",
+          "from": "sender",
+          "to": "receiver",
+          "label": "Seq=2001, Len=1000",
+          "tone": "blue"
+        },
+        {
+          "id": "window-ack",
+          "kind": "message",
+          "from": "receiver",
+          "to": "sender",
+          "label": "ACK=3001, rwnd=8192",
+          "tone": "green"
+        }
+      ],
+      "caption": "ACK=3001 подтверждает приём байтов по 3000; rwnd=8192 сообщает доступное окно приёма.",
+      "numbering": "steps"
+    },
+    {
+      "id": "reliability",
+      "type": "list",
+      "span": 4,
+      "tone": "green",
+      "icon": "lucide:shield-check",
+      "title": "Надёжность и упорядоченность",
+      "items": [
+        {
+          "label": "Sequence Number",
+          "body": "Нумерует байты; обеспечивает порядок и обнаружение потерь.",
+          "tone": "cyan",
+          "icon": "lucide:list-ordered"
+        },
+        {
+          "label": "Кумулятивный ACK",
+          "body": "Сообщает следующий ожидаемый байт, подтверждая все предыдущие.",
+          "tone": "green",
+          "icon": "lucide:check-check"
+        },
+        {
+          "label": "Ретрансляция",
+          "body": "При отсутствии ACK до RTO (тайм-аут ретрансляции) сегмент передаётся повторно.",
+          "tone": "amber",
+          "icon": "lucide:repeat"
+        },
+        {
+          "label": "Дубликаты ACK",
+          "body": "Повторный ACK того же номера указывает на пропуск; обычно 3 дубликата запускают fast retransmit.",
+          "tone": "amber",
+          "icon": "lucide:refresh-cw"
+        },
+        {
+          "label": "Данные вне порядка",
+          "body": "Ранние сегменты буферизуются до получения недостающих.",
+          "tone": "blue",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Поток байтов",
+          "body": "Границ сообщений нет; приложение задаёт фрейминг длиной, разделителями и т. п.",
+          "tone": "pink",
+          "icon": "lucide:arrow-left-right"
+        }
+      ]
+    },
+    {
+      "type": "segmented-range",
+      "id": "sender-window",
+      "title": "Окно отправителя TCP · ранний снимок",
+      "span": 4,
+      "tone": "cyan",
+      "interval": "inclusive",
+      "domain": {
+        "start": 1,
+        "end": 4000
+      },
+      "unit": "B",
+      "segments": [
+        {
+          "id": "acked-1",
+          "start": 1,
+          "end": 1000,
+          "label": "Подтверждено",
+          "tone": "green"
+        },
+        {
+          "id": "acked-2",
+          "start": 1001,
+          "end": 2000,
+          "label": "Подтверждено",
+          "tone": "green"
+        },
+        {
+          "id": "in-flight",
+          "start": 2001,
+          "end": 3000,
+          "label": "В пути",
+          "tone": "amber"
+        },
+        {
+          "id": "eligible",
+          "start": 3001,
+          "end": 4000,
+          "label": "Можно отправить",
+          "tone": "neutral"
+        }
+      ],
+      "caption": "Последующий ACK=3001 подтверждает байты 1–3000 и объявляет rwnd=8192; показанная полоса не представляет это объявленное окно.",
+      "continuation": "both",
+      "icon": "lucide:package"
+    },
+    {
+      "id": "window",
+      "type": "list",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:move-horizontal",
+      "title": "Скользящее окно и управление потоком",
+      "items": [
+        {
+          "label": "Скользящее окно",
+          "body": "Передача нескольких сегментов без ожидания каждого ACK в пределах разрешённого объёма.",
+          "tone": "cyan",
+          "icon": "lucide:move-horizontal"
+        },
+        {
+          "label": "In-flight data",
+          "body": "Байты отправлены, но пока не подтверждены.",
+          "tone": "amber",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "rwnd · окно приёма",
+          "body": "Получатель сообщает, сколько байтов готов принять.",
+          "tone": "green",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Кумулятивный ACK",
+          "body": "ACK=3001 означает получение байтов 1–3000.",
+          "tone": "green",
+          "icon": "lucide:check-check"
+        },
+        {
+          "label": "Пайплайнинг",
+          "body": "Несколько сегментов в пути повышают эффективность использования канала.",
+          "tone": "blue",
+          "icon": "lucide:arrow-left-right"
+        }
+      ]
+    },
+    {
+      "id": "congestion",
+      "type": "list",
+      "span": 4,
+      "tone": "pink",
+      "icon": "lucide:activity",
+      "title": "Управление перегрузкой",
+      "items": [
+        {
+          "label": "cwnd",
+          "body": "Окно перегрузки: объём, который отправитель считает безопасным для сети.",
+          "tone": "cyan",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Slow start",
+          "body": "Быстрый, примерно экспоненциальный рост (часто ×2 за RTT) до ssthresh или потери.",
+          "tone": "green",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Congestion avoidance",
+          "body": "Примерно линейный рост (≈ +1 MSS за RTT в классическом Reno) после ssthresh.",
+          "tone": "blue",
+          "icon": "lucide:chart-line"
+        },
+        {
+          "label": "Fast retransmit / recovery",
+          "body": "3 дубликата ACK запускают быструю ретрансляцию; cwnd уменьшается, обычно к ssthresh.",
+          "tone": "amber",
+          "icon": "lucide:repeat"
+        },
+        {
+          "label": "Эффективное окно",
+          "body": "send_window = min(rwnd, cwnd).",
+          "tone": "pink",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "RTT и потери",
+          "body": "RTT используется для RTO и влияет на рост; потеря или ECN сигнализируют перегрузку и снижают cwnd.",
+          "tone": "red",
+          "icon": "lucide:timer"
+        }
+      ]
+    },
+    {
+      "id": "cwnd",
+      "type": "chart",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:chart-line",
+      "title": "cwnd (MSS) от RTT · иллюстрация",
+      "chart_type": "line",
+      "unit": "MSS",
+      "data_kind": "illustrative",
+      "source": "TCP_ Reliable Data Transmission Infographic.webp",
+      "caption": "Приблизительная реконструкция рисунка, не измерения. Slow start, congestion avoidance, спад около RTT 12 и fast recovery. Ноль в начале — условность, не начальное cwnd TCP.",
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "series": [
+        {
+          "label": "cwnd",
+          "tone": "cyan",
+          "values": [
+            0,
+            1.5,
+            3.5,
+            7.5,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            11,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "x_axis": "Время (RTT)",
+      "y_axis": "cwnd (MSS)",
+      "regions": [
+        {
+          "id": "slow-start",
+          "start_index": 0,
+          "end_index": 4,
+          "label": "Медленный старт",
+          "tone": "amber"
+        },
+        {
+          "id": "avoidance",
+          "start_index": 4,
+          "end_index": 12,
+          "label": "Предотвращение перегрузки",
+          "tone": "green"
+        },
+        {
+          "id": "recovery",
+          "start_index": 12,
+          "end_index": 16,
+          "label": "Быстрое восстановление",
+          "tone": "red"
+        }
+      ],
+      "events": [
+        {
+          "id": "window-reduction",
+          "index": 12,
+          "series_index": 0,
+          "label": "Снижение cwnd",
+          "tone": "red",
+          "detail": "Положение события приблизительно."
+        }
+      ]
+    },
+    {
+      "id": "mechanisms",
+      "type": "list",
+      "span": 4,
+      "tone": "cyan",
+      "icon": "lucide:settings",
+      "title": "Практически важные механизмы",
+      "items": [
+        {
+          "label": "MSS",
+          "body": "Maximum Segment Size: максимальная полезная нагрузка TCP без заголовков; объявляется при handshake, например 1460 байт для Ethernet/IPv4.",
+          "tone": "blue",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Window Scale",
+          "body": "Увеличивает rwnd сверх 65 535 байт; множитель 2^s, s ≤ 14; важен для высокоскоростных сетей.",
+          "tone": "green",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "SACK",
+          "body": "Выборочное подтверждение полученных диапазонов; ускоряет восстановление при множественных потерях.",
+          "tone": "pink",
+          "icon": "lucide:check-check"
+        },
+        {
+          "label": "Timestamps · TSval/TSecr",
+          "body": "Уточняют RTT и защищают от старых дубликатов сегментов (PAWS).",
+          "tone": "blue",
+          "icon": "lucide:timer"
+        },
+        {
+          "label": "Keepalive",
+          "body": "Периодические пробы при простое помогают обнаружить неработающий пир.",
+          "tone": "cyan",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Nagle",
+          "body": "Объединяет небольшие записи приложения в крупные сегменты, снижая накладные расходы; может увеличить задержку (часто отключается в чувствительных к задержке задачах).",
+          "tone": "amber",
+          "icon": "lucide:package"
+        },
+        {
+          "label": "Delayed ACK",
+          "body": "Получатель может задержать ACK (пример источника: до ~200 мс), чтобы подтвердить несколько сегментов.",
+          "tone": "amber",
+          "icon": "lucide:clock"
+        },
+        {
+          "label": "PMTU",
+          "body": "Поиск MTU пути (IPv4 DF + ICMP Fragmentation Needed); выбор MSS, обычно PMTU − 40 байт для базовых IPv4/TCP заголовков.",
+          "tone": "red",
+          "icon": "lucide:route"
+        },
+        {
+          "label": "ECN",
+          "body": "Явное уведомление о перегрузке без потери: маркировка IP, флаги TCP ECE/CWR.",
+          "tone": "pink",
+          "icon": "lucide:flag"
+        }
+      ]
+    },
+    {
+      "id": "state-graph",
+      "type": "graph",
+      "span": 4,
+      "tone": "cyan",
+      "icon": "lucide:git-branch",
+      "title": "Жизненный цикл TCP · типовые пути",
+      "nodes": [
+        {
+          "id": "listen",
+          "x": 25,
+          "y": 2,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "LISTEN"
+          ]
+        },
+        {
+          "id": "closed-start",
+          "x": 445,
+          "y": 2,
+          "w": 130,
+          "h": 28,
+          "tone": "neutral",
+          "lines": [
+            "CLOSED"
+          ]
+        },
+        {
+          "id": "syn-received",
+          "x": 25,
+          "y": 40,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "SYN-RECEIVED"
+          ]
+        },
+        {
+          "id": "syn-sent",
+          "x": 445,
+          "y": 40,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "SYN-SENT"
+          ]
+        },
+        {
+          "id": "established",
+          "x": 225,
+          "y": 78,
+          "w": 150,
+          "h": 28,
+          "tone": "green",
+          "lines": [
+            "ESTABLISHED"
+          ]
+        },
+        {
+          "id": "fin-wait-1",
+          "x": 25,
+          "y": 115,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "FIN-WAIT-1"
+          ]
+        },
+        {
+          "id": "close-wait",
+          "x": 445,
+          "y": 115,
+          "w": 130,
+          "h": 28,
+          "tone": "amber",
+          "lines": [
+            "CLOSE-WAIT"
+          ]
+        },
+        {
+          "id": "fin-wait-2",
+          "x": 25,
+          "y": 152,
+          "w": 130,
+          "h": 28,
+          "tone": "blue",
+          "lines": [
+            "FIN-WAIT-2"
+          ]
+        },
+        {
+          "id": "last-ack",
+          "x": 445,
+          "y": 152,
+          "w": 130,
+          "h": 28,
+          "tone": "amber",
+          "lines": [
+            "LAST-ACK"
+          ]
+        },
+        {
+          "id": "time-wait",
+          "x": 25,
+          "y": 190,
+          "w": 130,
+          "h": 28,
+          "tone": "cyan",
+          "lines": [
+            "TIME-WAIT"
+          ]
+        },
+        {
+          "id": "closed-end",
+          "x": 225,
+          "y": 190,
+          "w": 150,
+          "h": 28,
+          "tone": "neutral",
+          "lines": [
+            "CLOSED"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "listen",
+          "to": "syn-received"
+        },
+        {
+          "from": "closed-start",
+          "to": "syn-sent"
+        },
+        {
+          "from": "syn-received",
+          "to": "established"
+        },
+        {
+          "from": "syn-sent",
+          "to": "established"
+        },
+        {
+          "from": "established",
+          "to": "fin-wait-1"
+        },
+        {
+          "from": "established",
+          "to": "close-wait"
+        },
+        {
+          "from": "fin-wait-1",
+          "to": "fin-wait-2"
+        },
+        {
+          "from": "fin-wait-2",
+          "to": "time-wait"
+        },
+        {
+          "from": "close-wait",
+          "to": "last-ack"
+        },
+        {
+          "from": "last-ack",
+          "to": "closed-end"
+        },
+        {
+          "from": "time-wait",
+          "to": "closed-end"
+        }
+      ],
+      "caption": "Слева: пассивное открытие, активное закрытие; справа наоборот. Выборы независимы. LAST-ACK → CLOSED исправляет источник; одновременное закрытие и другие переходы опущены."
+    },
+    {
+      "id": "close",
+      "title": "Штатное закрытие · четыре сообщения",
+      "tone": "green",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Клиент",
+          "tone": "blue",
+          "icon": "lucide:laptop",
+          "detail": "Активное закрытие"
+        },
+        {
+          "id": "server",
+          "label": "Сервер",
+          "tone": "green",
+          "icon": "lucide:server",
+          "detail": "Пассивное закрытие"
+        }
+      ],
+      "messages": [
+        {
+          "id": "fin-1",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "FIN",
+          "tone": "blue",
+          "detail": "Клиент начинает закрытие."
+        },
+        {
+          "id": "ack-1",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "ACK",
+          "tone": "green"
+        },
+        {
+          "id": "fin-2",
+          "kind": "message",
+          "from": "server",
+          "to": "client",
+          "label": "FIN",
+          "tone": "blue"
+        },
+        {
+          "id": "ack-2",
+          "kind": "message",
+          "from": "client",
+          "to": "server",
+          "label": "ACK",
+          "tone": "green"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps",
+      "status": {
+        "label": "Клиент: TIME-WAIT",
+        "tone": "cyan",
+        "detail": "Ожидание 2 × MSL (Maximum Segment Lifetime; пример на листе: 60–120 с); позволяет повторно подтвердить FIN и дождаться исчезновения старых сегментов до переиспользования соединения."
+      }
+    },
+    {
+      "id": "states",
+      "type": "table",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:list-ordered",
+      "title": "Основные состояния TCP",
+      "headers": [
+        "Состояние",
+        "Значение"
+      ],
+      "rows": [
+        [
+          "LISTEN",
+          "Ожидание входящих соединений."
+        ],
+        [
+          "SYN-SENT",
+          "SYN отправлен; ожидание SYN+ACK."
+        ],
+        [
+          "SYN-RECEIVED",
+          "SYN получен, SYN+ACK отправлен; ожидание ACK."
+        ],
+        [
+          "ESTABLISHED",
+          "Соединение установлено; обмен данными."
+        ],
+        [
+          "FIN-WAIT-1",
+          "FIN отправлен; ожидание ACK или FIN пира."
+        ],
+        [
+          "FIN-WAIT-2",
+          "Свой FIN подтверждён; ожидание FIN пира."
+        ],
+        [
+          "CLOSE-WAIT",
+          "FIN пира получен; локальное приложение ещё не закрылось."
+        ],
+        [
+          "LAST-ACK",
+          "Ответный FIN отправлен; ожидание ACK."
+        ],
+        [
+          "TIME-WAIT",
+          "Ожидание 2 × MSL до окончательного закрытия."
+        ],
+        [
+          "CLOSED",
+          "Соединение закрыто."
+        ]
+      ]
+    },
+    {
+      "id": "commands",
+      "type": "table",
+      "span": 3,
+      "tone": "blue",
+      "icon": "lucide:terminal",
+      "title": "Диагностика · инструменты Linux",
+      "headers": [
+        "Команда",
+        "Назначение"
+      ],
+      "rows": [
+        [
+          "ss -tin",
+          "Активные TCP-сокеты: состояния, адреса, cwnd/rwnd, RTT, ретрансляции, таймеры."
+        ],
+        [
+          "tcpdump -i eth0 tcp",
+          "Захват TCP (SYN/ACK/FIN, ретрансляции и др.)."
+        ],
+        [
+          "tshark … / Wireshark",
+          "Анализ потоков, флагов, RTT и окон; tshark — CLI."
+        ],
+        [
+          "iperf3",
+          "Измерение throughput TCP, число потоков/параллелизм."
+        ],
+        [
+          "nc -vz host 80",
+          "Простое TCP-соединение / проверка доступности порта."
+        ],
+        [
+          "curl -v",
+          "Подробный HTTP(S)-запрос: установка соединения, TLS и др."
+        ],
+        [
+          "traceroute / tracepath",
+          "Диагностика маршрута / MTU; часто ICMP/UDP, не обязательно TCP."
+        ]
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "type": "list",
+      "span": 3,
+      "tone": "amber",
+      "icon": "lucide:triangle-alert",
+      "title": "Типовые проблемы и интерпретация",
+      "items": [
+        {
+          "label": "Connection timeout",
+          "body": "Нет ACK/ответа: фильтрация, блокировка или недоступный хост/порт.",
+          "tone": "red",
+          "icon": "lucide:timer"
+        },
+        {
+          "label": "SYN drops",
+          "body": "Нет SYN+ACK в ответ на SYN; проверить firewall/IPS, перегрузку или DoS.",
+          "tone": "red",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "RST от пира",
+          "body": "Сброс соединения: закрытый порт, политика или ошибка приложения.",
+          "tone": "red",
+          "icon": "lucide:flag"
+        },
+        {
+          "label": "Zero window",
+          "body": "Получатель объявляет rwnd=0 (не готов принять данные); ждать Window Update.",
+          "tone": "amber",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Ретрансляции",
+          "body": "Возможны потери или сильная задержка; частые ретрансляции снижают throughput.",
+          "tone": "amber",
+          "icon": "lucide:repeat"
+        },
+        {
+          "label": "MTU / PMTU black hole",
+          "body": "Пакеты с DF выше MTU теряются при блокировке ICMP Fragmentation Needed; зависания, ретрансляции крупных сегментов.",
+          "tone": "pink",
+          "icon": "lucide:route"
+        },
+        {
+          "label": "Высокий RTT / потери",
+          "body": "Снижают скорость: cwnd растёт медленнее или часто уменьшается.",
+          "tone": "blue",
+          "icon": "lucide:activity"
+        }
+      ]
+    },
+    {
+      "id": "tcp-vs-udp",
+      "type": "table",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:arrow-left-right",
+      "title": "TCP vs UDP",
+      "headers": [
+        "Характеристика",
+        "TCP",
+        "UDP"
+      ],
+      "rows": [
+        [
+          "Передача",
+          "Поток байтов",
+          "Датаграммы"
+        ],
+        [
+          "Соединение",
+          "Да · 3-way handshake",
+          "Нет"
+        ],
+        [
+          "Надёжность",
+          "ACK + ретрансляции",
+          "Best effort"
+        ],
+        [
+          "Порядок",
+          "Да",
+          "Нет; возможен разброс"
+        ],
+        [
+          "Управление потоком",
+          "Да · rwnd",
+          "Нет"
+        ],
+        [
+          "Управление перегрузкой",
+          "Да · cwnd, slow start и др.",
+          "Нет встроенного"
+        ],
+        [
+          "Заголовок",
+          "От 20 байт (без опций: 20)",
+          "8 байт"
+        ],
+        [
+          "Применения",
+          "HTTP(S), SSH, SMTP, IMAP, БД",
+          "DNS, DHCP, VoIP, стриминг, онлайн-игры"
+        ]
+      ]
+    },
+    {
+      "id": "takeaways",
+      "type": "list",
+      "span": 3,
+      "tone": "green",
+      "icon": "lucide:circle-check",
+      "title": "Ключевые выводы",
+      "items": [
+        {
+          "label": "Надёжный поток",
+          "body": "TCP передаёт надёжный поток байтов между приложениями.",
+          "tone": "cyan",
+          "icon": "lucide:database"
+        },
+        {
+          "label": "Порядок",
+          "body": "Порядковые номера и ACK обеспечивают порядок.",
+          "tone": "blue",
+          "icon": "lucide:list-ordered"
+        },
+        {
+          "label": "Окно отправки",
+          "body": "min(rwnd, cwnd) ограничивает объём неподтверждённых данных, а не скорость; скорость зависит также от RTT и приложения.",
+          "tone": "green",
+          "icon": "lucide:gauge"
+        },
+        {
+          "label": "Потери и RTT",
+          "body": "Влияют на throughput через управление перегрузкой.",
+          "tone": "amber",
+          "icon": "lucide:activity"
+        },
+        {
+          "label": "Нет границ сообщений",
+          "body": "Приложение задаёт границы в непрерывном потоке байтов.",
+          "tone": "pink",
+          "icon": "lucide:arrow-left-right"
+        },
+        {
+          "label": "Диагностика",
+          "body": "Проверяйте SYN/ACK/FIN/RST, окна rwnd/cwnd и ретрансляции.",
+          "tone": "blue",
+          "icon": "lucide:search"
+        }
+      ]
+    }
+  ],
+  "translation": {
+    "source_id": "tcp-reliable-data-transmission",
+    "source_digest": "1e956c5728a832adaf8034fbb2ca71534c0eb2cbdb09ba5507218a77d42d5573"
+  }
+}

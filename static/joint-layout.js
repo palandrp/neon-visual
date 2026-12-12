@@ -105,7 +105,7 @@ const NEONJointLayout = (() => {
       return {...metrics,order,underfill,emptyRatio,radial,overflow,slack,widthChange,...geometry,
         cost:cost+2.4*geometry.voidRatio+.8*geometry.largestVoid+1.2*geometry.contour};
     }
-    return {base,choices,evaluate};
+    return {base,choices,evaluate,focalIndex:semantic.focalIndex};
   }
 
   // The first collision-free origin at or after a lower bound in one column.
@@ -120,8 +120,85 @@ const NEONJointLayout = (() => {
     return y;
   }
 
+  // Reserve a central position and reinsert the tiles that obstruct it.
+  // Unaffected placements retain their geometry and narrative indices.
+  function focalPlans(eligible, incumbent, focalIndex, columns, gap, context) {
+    if (focalIndex<0 || eligible.length<6 || columns<4) return [];
+    const original=incumbent.placements, height=incumbent.height;
+    const columnGap=context.columnGap??gap, pitch=(context.columnWidth??160)+columnGap;
+    const width=columns*pitch-columnGap;
+    const center=p=>({x:(p.column*pitch+(p.span*pitch-columnGap)/2)/width,
+      y:(p.y+p.height/2)/height});
+    const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+    const central={x:.5,y:.5}, focal=original[focalIndex];
+    const originalDistance=distance(center(focal),central);
+    if(originalDistance<.035) return [];
+    const collision=(p,q)=>overlapX(p,q)&&p.y<q.y+q.height+gap&&q.y<p.y+p.height+gap;
+    const seeds=[];
+    for(const item of eligible[focalIndex]) for(let column=0;column+item.span<=columns;column++) {
+      const target=Math.max(0,Math.round((height-item.height)/2));
+      const ys=new Set([target,focal.y,...original.flatMap(q=>[q.y+q.height+gap,q.y-item.height-gap])]);
+      for(const y of ys) {
+        if(y<0||y+item.height>height)continue;
+        const p={...item,column,y}, focus=distance(center(p),central);
+        if(focus>=originalDistance-.01)continue;
+        const displaced=original.map((q,i)=>i!==focalIndex&&collision(p,q)?i:-1).filter(i=>i>=0);
+        if(displaced.length>3)continue;
+        const cost=focus+.035*displaced.length+.02*Math.abs(item.span-focal.span)/columns;
+        seeds.push({p,displaced,cost});
+      }
+    }
+    seeds.sort((a,b)=>a.cost-b.cost);
+    const plans=[], seen=new Map();
+    const shortlist=seeds.filter(({displaced})=>{
+      const key=displaced.join(','), count=seen.get(key)??0;
+      seen.set(key,count+1);
+      return count<3;
+    }).slice(0,24);
+    for(const {p,displaced} of shortlist) {
+      const order=[...displaced].sort((a,b)=>original[b].span*original[b].height-original[a].span*original[a].height||a-b);
+      const placed=original.map((q,i)=>i===focalIndex?p:displaced.includes(i)?null:q);
+      let beam=[{placed,cost:0}];
+      for(const i of order) {
+        const next=[], previous=original[i], target=center(previous);
+        for(const state of beam) {
+          const rest=state.placed.filter(Boolean).sort((a,b)=>a.y-b.y);
+          for(const item of eligible[i]) for(let column=0;column+item.span<=columns;column++) {
+            const probe={...item,column};
+            const desired=Math.max(0,Math.round(target.y*height-item.height/2));
+            const ys=new Set([firstY(rest,item,column,0,gap),firstY(rest,item,column,desired,gap),
+              ...rest.filter(q=>overlapX(probe,q)).map(q=>q.y-item.height-gap),height-item.height]);
+            for(const y of ys) {
+              if(y<0||y+item.height>height)continue;
+              const q={...probe,y};
+              if(rest.some(r=>collision(q,r)))continue;
+              const c=center(q);
+              let inversions=0;
+              for(const [j,r] of state.placed.entries()) if(r) {
+                if((i<j&&(y>r.y||y===r.y&&column>r.column))||
+                   (i>j&&(y<r.y||y===r.y&&column<r.column)))inversions++;
+              }
+              const anchorCost=i===0?column/columns+y/height:i===original.length-1?
+                (columns-column-item.span)/columns+(height-y-item.height)/height:0;
+              const cost=state.cost+distance(c,target)+.6*inversions/Math.max(1,rest.length)+
+                2*anchorCost+.12*Math.abs(item.span-previous.span)/columns;
+              if(next.length===4 && cost>=next.at(-1).cost)continue;
+              const placed=state.placed.map((r,j)=>i===j?q:r);
+              next.push({placed,cost}); next.sort((a,b)=>a.cost-b.cost);
+              if(next.length>4)next.pop();
+            }
+          }
+        }
+        beam=next;
+        if(!beam.length)break;
+      }
+      for(const state of beam)if(state.placed.every(Boolean))plans.push(state.placed);
+    }
+    return plans;
+  }
+
   function compose(items, columns, gap, context={}) {
-    const {base,choices,evaluate}=setup(items,columns,gap,context);
+    const {base,choices,evaluate,focalIndex}=setup(items,columns,gap,context);
     // Geometry must not introduce avoidable internal scrolling.
     const eligible=choices.map(options=>{
       const minimum=Math.min(...options.map(t=>t.overflowX??0));
@@ -197,6 +274,13 @@ const NEONJointLayout = (() => {
       }
       for(const state of shortlist) consider(state.placements);
       if(bestCost>=oldCost)break;
+    }
+    const incumbent=evaluate(best.placements,true);
+    for(const placements of focalPlans(eligible,best,focalIndex,columns,gap,context)) {
+      const candidate=evaluate(placements,true);
+      if(candidate.focus<incumbent.focus && candidate.voidRatio<=incumbent.voidRatio+1e-12 &&
+          candidate.emptyRatio<=incumbent.emptyRatio+1e-12 && candidate.radial<=incumbent.radial+1e-12 &&
+          candidate.order<=incumbent.order+.03) consider(placements);
     }
     return best;
   }

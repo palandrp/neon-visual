@@ -67,6 +67,26 @@ assert.equal(rowScore.voidRatio,0);assert.equal(rowScore.contour,0);
 const unequal=[item(3,120),item(3,50)];
 assert(score(unequal,6,7,baseline(unequal,6,7,sheet.pack)).contour>0);
 
+// A central position becomes available after moving its blocking tile.
+const focalItems=[
+  [2,69,3,118],[4,149,3,72],[4,78,3,168],[4,281,4,214],
+  [4,111,4,147],[3,81,2,116],[3,130,2,88],[4,82,2,141]
+].map(([span,height,alternateSpan,alternateHeight],i)=>
+  item(span,height,[variant(alternateSpan,alternateHeight)],{kind:i===3?'cycle':'list'}));
+const focalContext={columnWidth:100,columnGap:7};
+const priorPositions=[[0,0,0],[1,2,0],[1,5,0],[1,1,79],
+  [0,1,300],[0,5,175],[0,5,263],[0,4,418]];
+const prior={height:500,placements:priorPositions.map(([variant,column,y],i)=>{
+  const t=variant?focalItems[i].variants[variant-1]:focalItems[i];
+  return {variant,column,y,span:t.span,height:t.height};
+})};
+const focalPlan=joint.compose(focalItems,8,7,focalContext);
+const before=joint.evaluate(focalItems,8,7,prior,focalContext);
+const after=joint.evaluate(focalItems,8,7,focalPlan,focalContext);
+assert(after.focus<before.focus-.1);
+assert(focalPlan.height<=prior.height);
+for(const key of ['voidRatio','emptyRatio','radial','order','cost'])assert(after[key]<=before[key]+1e-12,key);
+
 let seed=547;
 function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;}
 for(let i=0;i<48;i++){

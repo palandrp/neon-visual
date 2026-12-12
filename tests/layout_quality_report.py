@@ -138,7 +138,26 @@ def metrics(snapshot, reference, gaps):
             'tiles':[{k:t[k] for k in ('title','kind','x','y','w','h','overflow')} for t in tiles]}
 
 
-def measure(browser, root, names=None, viewports=VIEWPORTS):
+def composition_corpus(root=ROOT):
+    paths = sorted((root/'tests/fixtures/composition').glob('*.json'))
+    if not paths:
+        raise ValueError('Composition corpus is empty')
+    return {path.stem:path.read_bytes() for path in paths}
+
+
+def load_document(page, doc):
+    # Use the same renderer and layout controls as the gallery. The document
+    # bytes are supplied by the caller, independently of the checked-out revision.
+    page.evaluate('''doc=>{
+      stopLayout?.(); stopLayout=null;
+      document.querySelector('#title').textContent=doc.title;
+      document.querySelector('#subtitle').textContent=doc.subtitle;
+      document.querySelector('#tiles').innerHTML=doc.tiles.map((tile,i)=>NEONVisual.renderTile(tile,i)).join('');
+      updateLayout();
+    }''',doc)
+
+
+def measure(browser, root, names=None, viewports=VIEWPORTS, documents=None):
     server = ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=root))
     worker = threading.Thread(target=server.serve_forever,daemon=True)
     worker.start()
@@ -153,13 +172,18 @@ def measure(browser, root, names=None, viewports=VIEWPORTS):
         options = page.locator('#fixture option').evaluate_all('nodes=>nodes.map(n=>n.value)')
         if names:
             assert set(names)<=set(options), 'unknown fixture'
-        for name in names or options:
-            path = root/'examples'/f'{name}.json'
-            raw = path.read_bytes()
+        # Finish the initial asynchronous gallery fetch before replacing tiles.
+        page.wait_for_function("document.querySelector('#status').textContent.includes('bundled fixture')")
+        selected = documents if documents is not None else names or options
+        for name in selected:
+            raw = documents[name] if documents is not None else (root/'examples'/f'{name}.json').read_bytes()
             doc = json.loads(raw)
             page.uncheck('#joint-layout')
             page.check('#adaptive-layout')
-            page.select_option('#fixture',name)
+            if documents is not None:
+                load_document(page,doc)
+            else:
+                page.select_option('#fixture',name)
             page.wait_for_function('''titles=>JSON.stringify(Array.from(document.querySelectorAll('#tiles .ex-tile>header>h2'),n=>n.textContent))===JSON.stringify(titles)''',arg=[t['title'] for t in doc['tiles']])
             for width,height in viewports:
                 page.uncheck('#joint-layout')
@@ -222,16 +246,20 @@ def summarize(delta):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline-ref',help='Git revision to compare with the working tree')
-    parser.add_argument('--fixtures',nargs='+',help='Limit measurement to named gallery fixtures')
+    corpus=parser.add_mutually_exclusive_group()
+    corpus.add_argument('--fixtures',nargs='+',help='Limit measurement to named gallery fixtures')
+    corpus.add_argument('--composition-corpus',action='store_true',help='Measure the bundled full explanations instead of gallery fixtures')
     parser.add_argument('--desktop-only',action='store_true',help='Measure the four landscape desktop viewports')
     args=parser.parse_args()
     from playwright.sync_api import sync_playwright
 
     viewports=VIEWPORTS[:4] if args.desktop_only else VIEWPORTS
+    documents=composition_corpus() if args.composition_corpus else None
     with TemporaryDirectory() as directory, sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
         try:
             report={'chromium':browser.version,
+                    'corpus':'composition' if documents is not None else 'gallery',
                     'working_tree_revision':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
             if args.baseline_ref:
                 revision=subprocess.check_output(['git','rev-parse','--verify',args.baseline_ref+'^{commit}'],cwd=ROOT,text=True).strip()
@@ -242,8 +270,8 @@ def main():
                 with tarfile.open(archive) as tar:
                     tar.extractall(baseline,filter='data')
                 report['baseline_revision']=revision
-                report['baseline']=measure(browser,baseline,args.fixtures,viewports)
-            report['working_tree']=measure(browser,ROOT,args.fixtures,viewports)
+                report['baseline']=measure(browser,baseline,args.fixtures,viewports,documents)
+            report['working_tree']=measure(browser,ROOT,args.fixtures,viewports,documents)
             if 'baseline' in report:
                 report['delta']=compare(report['baseline'],report['working_tree'])
                 report['summary']=summarize(report['delta'])

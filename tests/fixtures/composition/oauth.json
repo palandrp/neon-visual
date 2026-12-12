@@ -1,0 +1,777 @@
+{
+  "schema_version": 1,
+  "id": "oauth-2-authorization-atlas",
+  "title": "OAuth 2.0 — delegated authorization",
+  "subtitle": "Standard framework for secure delegation of limited access to resources (APIs).",
+  "language": "en",
+  "tags": [
+    "oauth",
+    "oauth2",
+    "oidc",
+    "pkce",
+    "authorization",
+    "api",
+    "security",
+    "jwt"
+  ],
+  "sources": [
+    "OAuth 2.0 Authorization Atlas.webp — user-provided Russian infographic.",
+    "RFC 6749 — https://www.rfc-editor.org/rfc/rfc6749",
+    "RFC 6750 — https://www.rfc-editor.org/rfc/rfc6750",
+    "RFC 7636 — https://www.rfc-editor.org/rfc/rfc7636",
+    "RFC 7662 — https://www.rfc-editor.org/rfc/rfc7662",
+    "RFC 8628 — https://www.rfc-editor.org/rfc/rfc8628",
+    "RFC 9700 — https://www.rfc-editor.org/rfc/rfc9700",
+    "OpenID Connect Core 1.0 — https://openid.net/specs/openid-connect-core-1_0.html",
+    "RFC 7009 (revocation); RFC 9449 (DPoP); RFC 8705 (mTLS)."
+  ],
+  "tiles": [
+    {
+      "id": "roles",
+      "type": "list",
+      "span": 3,
+      "tone": "cyan",
+      "icon": "lucide:users",
+      "title": "Roles and participants",
+      "items": [
+        {
+          "label": "Resource Owner",
+          "body": "User who owns the data and grants permission to access it.",
+          "tone": "cyan",
+          "icon": "lucide:user"
+        },
+        {
+          "label": "Client",
+          "body": "Application requesting access to resources with the resource owner’s approval.",
+          "tone": "blue",
+          "icon": "lucide:app-window"
+        },
+        {
+          "label": "Authorization Server (AS)",
+          "body": "Authenticates the user, obtains consent and issues tokens.",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "label": "Resource Server (API)",
+          "body": "Protected API: validates the token and serves requested resources.",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ]
+    },
+    {
+      "id": "client-types",
+      "type": "list",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:shield",
+      "title": "Client types",
+      "items": [
+        {
+          "label": "Public client",
+          "body": "Cannot securely retain a client secret. Examples: browser SPA, mobile and native apps.",
+          "tone": "amber",
+          "icon": "lucide:smartphone"
+        },
+        {
+          "label": "Confidential client",
+          "body": "Can safeguard credentials; may use a client secret, mTLS or private_key_jwt. Examples: server-side web apps and backends.",
+          "tone": "green",
+          "icon": "lucide:lock"
+        }
+      ]
+    },
+    {
+      "id": "client-scenarios",
+      "type": "list",
+      "span": 3,
+      "tone": "blue",
+      "icon": "lucide:workflow",
+      "title": "Client scenarios",
+      "items": [
+        {
+          "label": "Web app",
+          "body": "Confidential server-side client → Authorization Code + PKCE.",
+          "tone": "cyan",
+          "icon": "lucide:laptop"
+        },
+        {
+          "label": "Mobile / SPA",
+          "body": "Public client → Authorization Code + PKCE.",
+          "tone": "blue",
+          "icon": "lucide:smartphone"
+        },
+        {
+          "label": "Service / daemon",
+          "body": "Confidential client → Client Credentials.",
+          "tone": "green",
+          "icon": "lucide:settings"
+        }
+      ]
+    },
+    {
+      "id": "oauth-oidc",
+      "type": "list",
+      "span": 3,
+      "tone": "cyan",
+      "icon": "lucide:fingerprint",
+      "title": "OAuth, OIDC and related standards",
+      "items": [
+        {
+          "label": "OAuth 2.0 (RFC 6749)",
+          "body": "Delegated authorization: a token grants limited resource/API access; OAuth alone is not user authentication.",
+          "tone": "cyan",
+          "icon": "lucide:key"
+        },
+        {
+          "label": "OpenID Connect (OIDC)",
+          "body": "Identity and authentication layer over OAuth 2.0: scope=openid, ID Token, UserInfo.",
+          "tone": "green",
+          "icon": "lucide:fingerprint"
+        },
+        {
+          "label": "OAuth 2.1",
+          "body": "A consolidated OAuth specification effort; this atlas describes OAuth 2.0 with PKCE and RFC 9700 security guidance.",
+          "tone": "amber",
+          "icon": "lucide:file-text"
+        }
+      ]
+    },
+    {
+      "id": "authorization-front",
+      "title": "Authorization Code + PKCE · steps 1–5",
+      "tone": "cyan",
+      "icon": "lucide:route",
+      "type": "sequence",
+      "span": 6,
+      "participants": [
+        {
+          "id": "owner",
+          "label": "User / browser",
+          "tone": "cyan",
+          "icon": "lucide:user"
+        },
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Application"
+        },
+        {
+          "id": "as",
+          "label": "Authorization Server (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "pkce",
+          "kind": "action",
+          "from": "client",
+          "label": "1 · Generate PKCE",
+          "tone": "pink",
+          "detail": "Create a random code_verifier; derive code_challenge using S256."
+        },
+        {
+          "id": "authorize",
+          "kind": "message",
+          "from": "owner",
+          "to": "as",
+          "label": "2 · GET /authorize",
+          "tone": "cyan",
+          "detail": "response_type=code; client_id=…; redirect_uri=…; scope=…; state=…; code_challenge=…; code_challenge_method=S256.",
+          "channel": "front-channel"
+        },
+        {
+          "id": "consent",
+          "kind": "action",
+          "from": "as",
+          "label": "3 · Authenticate and consent",
+          "tone": "pink",
+          "detail": "Authenticate the user, obtain consent for the requested scope, issue a short-lived, single-use authorization code."
+        },
+        {
+          "id": "redirect",
+          "kind": "message",
+          "from": "as",
+          "to": "owner",
+          "label": "4a · 302 Redirect",
+          "tone": "blue",
+          "detail": "Location: redirect_uri?code=…&state=…",
+          "channel": "front-channel"
+        },
+        {
+          "id": "callback",
+          "kind": "message",
+          "from": "owner",
+          "to": "client",
+          "label": "4b · GET redirect_uri?code=…&state=…",
+          "tone": "blue",
+          "detail": "Browser follows the redirect.",
+          "channel": "front-channel"
+        },
+        {
+          "id": "state",
+          "kind": "action",
+          "from": "client",
+          "label": "5 · Validate state",
+          "tone": "green",
+          "detail": "Match state to the initiating request to protect against CSRF."
+        }
+      ],
+      "caption": "Browser redirects through the authorization endpoint; client validates state.",
+      "numbering": "none",
+      "status": {
+        "label": "Authorization code received",
+        "tone": "green",
+        "detail": "Redeem it at /token; do not use it as an access token."
+      }
+    },
+    {
+      "id": "authorization-back",
+      "title": "Authorization Code + PKCE · steps 6–11",
+      "tone": "pink",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 6,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Application"
+        },
+        {
+          "id": "as",
+          "label": "Authorization Server (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "id": "api",
+          "label": "Resource Server (API)",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ],
+      "messages": [
+        {
+          "id": "token",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "6 · POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=authorization_code; code=…; redirect_uri=…; code_verifier=…; client authentication for confidential clients. RFC 6749: include client_id if not authenticating.",
+          "channel": "direct"
+        },
+        {
+          "id": "validate",
+          "kind": "action",
+          "from": "as",
+          "label": "7 · Validate and issue",
+          "tone": "pink",
+          "detail": "Check code validity, single use and expiry; derive and compare PKCE challenge from code_verifier. Issue access_token and optionally refresh_token."
+        },
+        {
+          "id": "tokens",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "8 · 200 OK",
+          "tone": "green",
+          "detail": "Token response: {access_token, token_type, refresh_token?}.",
+          "channel": "direct"
+        },
+        {
+          "id": "resource",
+          "kind": "message",
+          "from": "client",
+          "to": "api",
+          "label": "9 · GET /api/resource",
+          "tone": "cyan",
+          "detail": "Authorization: Bearer <token>.",
+          "channel": "direct"
+        },
+        {
+          "id": "permissions",
+          "kind": "action",
+          "from": "api",
+          "label": "10 · Check token and permissions",
+          "tone": "blue",
+          "detail": "Verify signature or introspect the token; check scope and access permissions."
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "api",
+          "to": "client",
+          "label": "11 · 200 OK",
+          "tone": "green",
+          "detail": "Return resource data to the client; the client may present it to the user.",
+          "channel": "direct"
+        }
+      ],
+      "caption": "Direct HTTPS: redeem the code, validate PKCE, then call the protected API.",
+      "numbering": "none"
+    },
+    {
+      "id": "pkce-formula",
+      "type": "formula",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:key-round",
+      "title": "PKCE — S256 challenge",
+      "expression": "code_challenge = BASE64URL( SHA256(code_verifier) )",
+      "variables": [
+        {
+          "symbol": "code_verifier",
+          "meaning": "Random secret string generated by the client for this transaction."
+        },
+        {
+          "symbol": "code_challenge",
+          "meaning": "URL-safe Base64 of the SHA-256 digest, without padding."
+        }
+      ],
+      "caption": "The verifier stays with the client until the token request; the challenge is sent in the authorization request. RFC 7636."
+    },
+    {
+      "id": "grants",
+      "type": "table",
+      "span": 5,
+      "tone": "green",
+      "icon": "lucide:git-branch",
+      "title": "Grant selection",
+      "headers": [
+        "Grant / flow",
+        "Purpose / when to use"
+      ],
+      "rows": [
+        [
+          "Authorization Code + PKCE",
+          "Delegated user access (web, mobile, SPA); recommended."
+        ],
+        [
+          "Client Credentials",
+          "Service-to-service access using the client’s own privileges, without a user."
+        ],
+        [
+          "Device Authorization (RFC 8628)",
+          "Input-constrained devices: TVs, IoT and terminals."
+        ],
+        [
+          "Refresh Token",
+          "Obtain a new access token without authenticating the user again."
+        ],
+        [
+          "Implicit",
+          "Avoid: legacy flow with browser token leakage risks."
+        ],
+        [
+          "Resource Owner Password (ROPC)",
+          "Prohibited by RFC 9700; do not use."
+        ]
+      ]
+    },
+    {
+      "id": "token-types",
+      "type": "table",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:ticket",
+      "title": "Authorization code and token types",
+      "headers": [
+        "Artifact",
+        "Purpose and properties"
+      ],
+      "rows": [
+        [
+          "Authorization Code",
+          "Short-lived, one-time code exchanged at /token; source example: 1–10 min (RFC 6749 recommends a maximum of 10 min)."
+        ],
+        [
+          "Access Token",
+          "API access credential, opaque or JWT; limited lifetime."
+        ],
+        [
+          "Refresh Token",
+          "Longer-lived credential used at /token with grant_type=refresh_token to renew access."
+        ],
+        [
+          "ID Token (OIDC only)",
+          "Conveys claims about the user’s authentication to the client; not an API access token."
+        ]
+      ]
+    },
+    {
+      "id": "client-credentials",
+      "title": "Client Credentials — service to service",
+      "tone": "green",
+      "icon": "lucide:server",
+      "type": "sequence",
+      "span": 5,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Service"
+        },
+        {
+          "id": "as",
+          "label": "Authorization Server (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "id": "api",
+          "label": "Resource Server (API)",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ],
+      "messages": [
+        {
+          "id": "token",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=client_credentials; client_id=…; client_secret=… (illustrative client authentication). No user.",
+          "channel": "direct"
+        },
+        {
+          "id": "token-result",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "200 OK",
+          "tone": "green",
+          "detail": "Response: {access_token, …}.",
+          "channel": "direct"
+        },
+        {
+          "id": "resource",
+          "kind": "message",
+          "from": "client",
+          "to": "api",
+          "label": "GET /api/resource",
+          "tone": "cyan",
+          "detail": "Authorization: Bearer <token>.",
+          "channel": "direct"
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "api",
+          "to": "client",
+          "label": "Resource response",
+          "tone": "green",
+          "detail": "Return the requested resource to the service.",
+          "channel": "direct"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps"
+    },
+    {
+      "id": "refresh-flow",
+      "title": "Refresh Token — renewal",
+      "tone": "amber",
+      "icon": "lucide:refresh-cw",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Application"
+        },
+        {
+          "id": "as",
+          "label": "Authorization Server (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "refresh",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=refresh_token; refresh_token=…. Obtain a new access token without repeating user authentication.",
+          "channel": "direct"
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "200 OK",
+          "tone": "green",
+          "detail": "Response: {access_token, refresh_token?, expires_in, …}. Rotation issues a replacement refresh token; use rotation or sender-constrained refresh tokens for public clients (RFC 9700).",
+          "channel": "direct"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps"
+    },
+    {
+      "id": "validation",
+      "type": "list",
+      "span": 3,
+      "tone": "blue",
+      "icon": "lucide:shield-check",
+      "title": "Token validation — Resource Server",
+      "items": [
+        {
+          "label": "JWT (self-contained)",
+          "body": "Verify signature (alg, key from JWKS), trusted issuer (iss), expected audience (aud), time claims (exp, nbf, iat) and permissions (scope, roles, etc.).",
+          "tone": "cyan",
+          "icon": "lucide:file-key"
+        },
+        {
+          "label": "Opaque token (reference)",
+          "body": "Call token introspection (RFC 7662); verify active status, scope, exp, aud and applicable permissions.",
+          "tone": "pink",
+          "icon": "lucide:search"
+        },
+        {
+          "label": "JWKS",
+          "body": "JSON Web Key Set: public keys from the AS for JWT signature verification, often /jwks.json.",
+          "tone": "blue",
+          "icon": "lucide:key-round"
+        }
+      ]
+    },
+    {
+      "id": "endpoints",
+      "type": "table",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:server",
+      "title": "Main authorization server endpoints",
+      "headers": [
+        "Endpoint (example path)",
+        "Purpose"
+      ],
+      "rows": [
+        [
+          "/authorize (also /authorization)",
+          "Authorization request: authenticate, obtain consent, return code."
+        ],
+        [
+          "/token",
+          "Issue or renew tokens (authorization_code, refresh_token, client_credentials, etc.)."
+        ],
+        [
+          "/introspect",
+          "Check token status/metadata (RFC 7662), typically for opaque tokens."
+        ],
+        [
+          "/revoke",
+          "Revoke access or refresh tokens (RFC 7009)."
+        ],
+        [
+          "/.well-known/openid-configuration",
+          "OIDC discovery metadata: endpoints, JWKS URI, supported flows."
+        ],
+        [
+          "/userinfo (OIDC only)",
+          "User information using an access token and scopes such as openid profile."
+        ]
+      ]
+    },
+    {
+      "id": "mechanisms",
+      "type": "list",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:shield-check",
+      "title": "Key security mechanisms",
+      "items": [
+        {
+          "label": "state",
+          "body": "Binds the request and response; CSRF protection.",
+          "tone": "cyan",
+          "icon": "lucide:link"
+        },
+        {
+          "label": "nonce (OIDC)",
+          "body": "Binds the ID Token to the authentication request; helps prevent replay and substitution.",
+          "tone": "pink",
+          "icon": "lucide:fingerprint"
+        },
+        {
+          "label": "PKCE",
+          "body": "Binds authorization code redemption to code_verifier. Required for public clients; recommended for confidential clients (RFC 9700).",
+          "tone": "green",
+          "icon": "lucide:key-round"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "type": "list",
+      "span": 5,
+      "tone": "green",
+      "icon": "lucide:shield-check",
+      "title": "Security recommendations",
+      "items": [
+        {
+          "label": "Redirect URI",
+          "body": "Exact match with the registered redirect URI (native localhost port exception in RFC 9700).",
+          "tone": "green",
+          "icon": "lucide:link"
+        },
+        {
+          "label": "TLS",
+          "body": "Protect all network exchanges with TLS (HTTPS); native loopback redirect is a special case.",
+          "tone": "green",
+          "icon": "lucide:lock"
+        },
+        {
+          "label": "Least privilege",
+          "body": "Minimize scope and set the intended audience correctly.",
+          "tone": "green",
+          "icon": "lucide:target"
+        },
+        {
+          "label": "Token logging",
+          "body": "Do not log access, refresh or ID tokens.",
+          "tone": "red",
+          "icon": "lucide:eye-off"
+        },
+        {
+          "label": "Public client secrets",
+          "body": "Do not embed client secrets in browser SPAs or mobile apps.",
+          "tone": "red",
+          "icon": "lucide:key"
+        },
+        {
+          "label": "PKCE S256",
+          "body": "Required for public clients; recommended for confidential clients (RFC 9700).",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Legacy grants",
+          "body": "Avoid Implicit; never use ROPC (prohibited by RFC 9700).",
+          "tone": "red",
+          "icon": "lucide:ban"
+        },
+        {
+          "label": "Refresh token protection",
+          "body": "Rotate refresh tokens or use sender-constrained tokens.",
+          "tone": "green",
+          "icon": "lucide:refresh-cw"
+        },
+        {
+          "label": "Proof of possession",
+          "body": "Where appropriate use DPoP (RFC 9449) or mTLS (RFC 8705).",
+          "tone": "green",
+          "icon": "lucide:fingerprint"
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "type": "table",
+      "span": 7,
+      "tone": "amber",
+      "icon": "lucide:triangle-alert",
+      "title": "Common problems and diagnostics",
+      "headers": [
+        "Symptom / error",
+        "Possible cause / action"
+      ],
+      "rows": [
+        [
+          "invalid_grant",
+          "Code expired or already used; incorrect code_verifier or refresh_token."
+        ],
+        [
+          "invalid_client",
+          "Client authentication failed: incorrect client_id/secret or unsupported authentication method."
+        ],
+        [
+          "redirect_uri_mismatch",
+          "redirect_uri differs from registered value, even by a trailing slash."
+        ],
+        [
+          "401 Unauthorized",
+          "Invalid or expired access_token; check signature, exp, iss and aud."
+        ],
+        [
+          "403 Forbidden",
+          "Insufficient rights (scope) for requested resource."
+        ],
+        [
+          "JWT validation failure",
+          "Wrong key or stale JWKS; check iss, aud, alg."
+        ],
+        [
+          "Time errors",
+          "Clock skew; synchronize clocks using NTP."
+        ]
+      ]
+    },
+    {
+      "id": "takeaways",
+      "type": "list",
+      "span": 5,
+      "tone": "green",
+      "icon": "lucide:circle-check",
+      "title": "Key takeaways",
+      "items": [
+        {
+          "label": "Delegated access",
+          "body": "OAuth 2.0 is a standard for delegated API access.",
+          "tone": "green",
+          "icon": "lucide:key"
+        },
+        {
+          "label": "User flows",
+          "body": "Use Authorization Code + PKCE.",
+          "tone": "green",
+          "icon": "lucide:user"
+        },
+        {
+          "label": "Services",
+          "body": "Use Client Credentials for service-to-service access.",
+          "tone": "green",
+          "icon": "lucide:server"
+        },
+        {
+          "label": "Token purpose",
+          "body": "Access token for API access; refresh token for renewal; ID token only for OIDC.",
+          "tone": "green",
+          "icon": "lucide:ticket"
+        },
+        {
+          "label": "Validation",
+          "body": "Use signature verification or introspection; control scope and audience.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Security BCP",
+          "body": "Follow RFC 9700 and the security recommendations.",
+          "tone": "green",
+          "icon": "lucide:lock"
+        }
+      ]
+    }
+  ]
+}

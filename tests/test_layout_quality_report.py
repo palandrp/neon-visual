@@ -1,6 +1,9 @@
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from layout_quality_report import cavities, compare, metrics, summarize
+from layout_quality_report import cavities, compare, composition_corpus, metrics, summarize
 
 
 def tile(x, y, w, h, kind='list', text='', overflow=0):
@@ -8,6 +11,19 @@ def tile(x, y, w, h, kind='list', text='', overflow=0):
 
 
 class LayoutQualityTests(unittest.TestCase):
+    def test_composition_corpus(self):
+        corpus = composition_corpus()
+        expected = {'devops':16,'oauth':17,'sre':20,'tcp':19}
+        self.assertEqual(set(corpus), {name+suffix for name in expected for suffix in ('','.ru')})
+        for name, count in expected.items():
+            en, ru = (json.loads(corpus[name+suffix]) for suffix in ('','.ru'))
+            self.assertEqual(len(en['tiles']),count)
+            self.assertEqual([(t['id'],t['type']) for t in en['tiles']],
+                             [(t['id'],t['type']) for t in ru['tiles']])
+        with TemporaryDirectory() as root:
+            with self.assertRaisesRegex(ValueError,'corpus is empty'):
+                composition_corpus(Path(root))
+
     def test_enclosed_area(self):
         ring = [tile(0,0,600,40), tile(0,47,194,60),
                 tile(406,47,194,60), tile(0,114,600,40)]

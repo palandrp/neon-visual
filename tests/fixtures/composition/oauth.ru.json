@@ -1,0 +1,781 @@
+{
+  "schema_version": 1,
+  "id": "oauth-2-authorization-atlas--l10n--ru",
+  "title": "OAuth 2.0 — делегированная авторизация",
+  "subtitle": "Стандартный фреймворк для безопасного делегирования ограниченного доступа к ресурсам (API).",
+  "language": "ru",
+  "tags": [
+    "oauth",
+    "oauth2",
+    "oidc",
+    "pkce",
+    "authorization",
+    "api",
+    "security",
+    "jwt"
+  ],
+  "sources": [
+    "OAuth 2.0 Authorization Atlas.webp — исходная русскоязычная инфографика пользователя.",
+    "RFC 6749 — https://www.rfc-editor.org/rfc/rfc6749",
+    "RFC 6750 — https://www.rfc-editor.org/rfc/rfc6750",
+    "RFC 7636 — https://www.rfc-editor.org/rfc/rfc7636",
+    "RFC 7662 — https://www.rfc-editor.org/rfc/rfc7662",
+    "RFC 8628 — https://www.rfc-editor.org/rfc/rfc8628",
+    "RFC 9700 — https://www.rfc-editor.org/rfc/rfc9700",
+    "OpenID Connect Core 1.0 — https://openid.net/specs/openid-connect-core-1_0.html",
+    "RFC 7009 (revocation); RFC 9449 (DPoP); RFC 8705 (mTLS)."
+  ],
+  "tiles": [
+    {
+      "id": "roles",
+      "type": "list",
+      "span": 3,
+      "tone": "cyan",
+      "icon": "lucide:users",
+      "title": "Роли и участники",
+      "items": [
+        {
+          "label": "Resource Owner (владелец ресурса)",
+          "body": "Пользователь, владеющий данными и выдающий разрешение.",
+          "tone": "cyan",
+          "icon": "lucide:user"
+        },
+        {
+          "label": "Client (клиент)",
+          "body": "Приложение, запрашивающее доступ к ресурсам с согласия владельца.",
+          "tone": "blue",
+          "icon": "lucide:app-window"
+        },
+        {
+          "label": "Authorization Server (AS)",
+          "body": "Аутентифицирует пользователя, получает согласие и выдаёт токены.",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "label": "Resource Server (API)",
+          "body": "Защищённый API: проверяет токен и предоставляет запрошенные ресурсы.",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ]
+    },
+    {
+      "id": "client-types",
+      "type": "list",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:shield",
+      "title": "Типы клиентов",
+      "items": [
+        {
+          "label": "Public client (публичный)",
+          "body": "Не может безопасно хранить client secret. Примеры: SPA в браузере, мобильные и нативные приложения.",
+          "tone": "amber",
+          "icon": "lucide:smartphone"
+        },
+        {
+          "label": "Confidential client (конфиденциальный)",
+          "body": "Может надёжно хранить credentials; может использовать client secret, mTLS или private_key_jwt. Примеры: серверные web-приложения и backend.",
+          "tone": "green",
+          "icon": "lucide:lock"
+        }
+      ]
+    },
+    {
+      "id": "client-scenarios",
+      "type": "list",
+      "span": 3,
+      "tone": "blue",
+      "icon": "lucide:workflow",
+      "title": "Клиентские сценарии",
+      "items": [
+        {
+          "label": "Web-приложение",
+          "body": "Конфиденциальный серверный клиент → Authorization Code + PKCE.",
+          "tone": "cyan",
+          "icon": "lucide:laptop"
+        },
+        {
+          "label": "Mobile / SPA",
+          "body": "Публичный клиент → Authorization Code + PKCE.",
+          "tone": "blue",
+          "icon": "lucide:smartphone"
+        },
+        {
+          "label": "Сервис / daemon",
+          "body": "Конфиденциальный клиент → Client Credentials.",
+          "tone": "green",
+          "icon": "lucide:settings"
+        }
+      ]
+    },
+    {
+      "id": "oauth-oidc",
+      "type": "list",
+      "span": 3,
+      "tone": "cyan",
+      "icon": "lucide:fingerprint",
+      "title": "OAuth, OIDC и связанные стандарты",
+      "items": [
+        {
+          "label": "OAuth 2.0 (RFC 6749)",
+          "body": "Делегированная авторизация: токен даёт ограниченный доступ к ресурсам/API; OAuth сам по себе не аутентификация пользователя.",
+          "tone": "cyan",
+          "icon": "lucide:key"
+        },
+        {
+          "label": "OpenID Connect (OIDC)",
+          "body": "Слой идентификации и аутентификации над OAuth 2.0: scope=openid, ID Token, UserInfo.",
+          "tone": "green",
+          "icon": "lucide:fingerprint"
+        },
+        {
+          "label": "OAuth 2.1",
+          "body": "Работа по консолидации спецификаций OAuth; этот атлас описывает OAuth 2.0 с PKCE и рекомендациями RFC 9700.",
+          "tone": "amber",
+          "icon": "lucide:file-text"
+        }
+      ]
+    },
+    {
+      "id": "authorization-front",
+      "title": "Authorization Code + PKCE · шаги 1–5",
+      "tone": "cyan",
+      "icon": "lucide:route",
+      "type": "sequence",
+      "span": 6,
+      "participants": [
+        {
+          "id": "owner",
+          "label": "Пользователь / браузер",
+          "tone": "cyan",
+          "icon": "lucide:user"
+        },
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Приложение"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "pkce",
+          "kind": "action",
+          "from": "client",
+          "label": "1 · Генерация PKCE",
+          "tone": "pink",
+          "detail": "Создать случайный code_verifier; вычислить code_challenge методом S256."
+        },
+        {
+          "id": "authorize",
+          "kind": "message",
+          "from": "owner",
+          "to": "as",
+          "label": "2 · GET /authorize",
+          "tone": "cyan",
+          "detail": "response_type=code; client_id=…; redirect_uri=…; scope=…; state=…; code_challenge=…; code_challenge_method=S256.",
+          "channel": "front-channel"
+        },
+        {
+          "id": "consent",
+          "kind": "action",
+          "from": "as",
+          "label": "3 · Аутентификация и согласие",
+          "tone": "pink",
+          "detail": "Аутентифицировать пользователя, получить согласие на scope, выпустить короткоживущий одноразовый authorization code."
+        },
+        {
+          "id": "redirect",
+          "kind": "message",
+          "from": "as",
+          "to": "owner",
+          "label": "4a · 302 Redirect",
+          "tone": "blue",
+          "detail": "Location: redirect_uri?code=…&state=…",
+          "channel": "front-channel"
+        },
+        {
+          "id": "callback",
+          "kind": "message",
+          "from": "owner",
+          "to": "client",
+          "label": "4b · GET redirect_uri?code=…&state=…",
+          "tone": "blue",
+          "detail": "Браузер следует редиректу.",
+          "channel": "front-channel"
+        },
+        {
+          "id": "state",
+          "kind": "action",
+          "from": "client",
+          "label": "5 · Проверка state",
+          "tone": "green",
+          "detail": "Сопоставить state с исходным запросом для защиты от CSRF."
+        }
+      ],
+      "caption": "Редиректы браузера через endpoint авторизации; клиент проверяет state.",
+      "numbering": "none",
+      "status": {
+        "label": "Authorization code получен",
+        "tone": "green",
+        "detail": "Обменять на /token; не использовать как access token."
+      }
+    },
+    {
+      "id": "authorization-back",
+      "title": "Authorization Code + PKCE · шаги 6–11",
+      "tone": "pink",
+      "icon": "lucide:arrow-left-right",
+      "type": "sequence",
+      "span": 6,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Приложение"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "id": "api",
+          "label": "Сервер ресурсов (API)",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ],
+      "messages": [
+        {
+          "id": "token",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "6 · POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=authorization_code; code=…; redirect_uri=…; code_verifier=…; аутентификация confidential client. RFC 6749: client_id при отсутствии аутентификации клиента.",
+          "channel": "direct"
+        },
+        {
+          "id": "validate",
+          "kind": "action",
+          "from": "as",
+          "label": "7 · Проверка и выпуск",
+          "tone": "pink",
+          "detail": "Проверить валидность, одноразовость и срок кода; вычислить challenge из code_verifier и сравнить. Выпустить access_token и опционально refresh_token."
+        },
+        {
+          "id": "tokens",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "8 · 200 OK",
+          "tone": "green",
+          "detail": "Ответ с токенами: {access_token, token_type, refresh_token?}.",
+          "channel": "direct"
+        },
+        {
+          "id": "resource",
+          "kind": "message",
+          "from": "client",
+          "to": "api",
+          "label": "9 · GET /api/resource",
+          "tone": "cyan",
+          "detail": "Authorization: Bearer <token>.",
+          "channel": "direct"
+        },
+        {
+          "id": "permissions",
+          "kind": "action",
+          "from": "api",
+          "label": "10 · Проверка токена и прав",
+          "tone": "blue",
+          "detail": "Проверить подпись или introspection; проверить scope и права доступа."
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "api",
+          "to": "client",
+          "label": "11 · 200 OK",
+          "tone": "green",
+          "detail": "Вернуть данные ресурса клиенту; клиент может показать их пользователю.",
+          "channel": "direct"
+        }
+      ],
+      "caption": "Прямой HTTPS: обмен кода, проверка PKCE и запрос к защищённому API.",
+      "numbering": "none"
+    },
+    {
+      "id": "pkce-formula",
+      "type": "formula",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:key-round",
+      "title": "PKCE — challenge S256",
+      "expression": "code_challenge = BASE64URL( SHA256(code_verifier) )",
+      "variables": [
+        {
+          "symbol": "code_verifier",
+          "meaning": "Случайная секретная строка, сгенерированная клиентом для этой транзакции."
+        },
+        {
+          "symbol": "code_challenge",
+          "meaning": "URL-safe Base64 от SHA-256, без padding."
+        }
+      ],
+      "caption": "Verifier остаётся у клиента до запроса токена; challenge передаётся в запросе авторизации. RFC 7636."
+    },
+    {
+      "id": "grants",
+      "type": "table",
+      "span": 5,
+      "tone": "green",
+      "icon": "lucide:git-branch",
+      "title": "Выбор grant",
+      "headers": [
+        "Grant / поток",
+        "Назначение / применение"
+      ],
+      "rows": [
+        [
+          "Authorization Code + PKCE",
+          "Делегированный доступ пользователя (web, mobile, SPA); рекомендуется."
+        ],
+        [
+          "Client Credentials",
+          "Сервис-сервис с собственными привилегиями клиента, без пользователя."
+        ],
+        [
+          "Device Authorization (RFC 8628)",
+          "Устройства с ограниченным вводом: TV, IoT, терминалы."
+        ],
+        [
+          "Refresh Token",
+          "Обновление access token без повторной аутентификации пользователя."
+        ],
+        [
+          "Implicit",
+          "Избегать: устаревший поток с риском утечки токенов в браузере."
+        ],
+        [
+          "Resource Owner Password (ROPC)",
+          "Запрещён RFC 9700; не использовать."
+        ]
+      ]
+    },
+    {
+      "id": "token-types",
+      "type": "table",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:ticket",
+      "title": "Authorization code и типы токенов",
+      "headers": [
+        "Артефакт",
+        "Назначение и свойства"
+      ],
+      "rows": [
+        [
+          "Authorization Code",
+          "Короткоживущий одноразовый код, обмен на /token; пример листа: 1–10 мин (RFC 6749 рекомендует максимум 10 мин)."
+        ],
+        [
+          "Access Token",
+          "Токен доступа к API, opaque или JWT; ограниченный срок жизни."
+        ],
+        [
+          "Refresh Token",
+          "Долгоживущий токен для обновления доступа на /token с grant_type=refresh_token."
+        ],
+        [
+          "ID Token (только OIDC)",
+          "Передаёт клиенту claims об аутентификации пользователя; не токен доступа к API."
+        ]
+      ]
+    },
+    {
+      "id": "client-credentials",
+      "title": "Client Credentials — сервис-сервис",
+      "tone": "green",
+      "icon": "lucide:server",
+      "type": "sequence",
+      "span": 5,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Сервис"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        },
+        {
+          "id": "api",
+          "label": "Сервер ресурсов (API)",
+          "tone": "green",
+          "icon": "lucide:database"
+        }
+      ],
+      "messages": [
+        {
+          "id": "token",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=client_credentials; client_id=…; client_secret=… (пример аутентификации клиента). Без пользователя.",
+          "channel": "direct"
+        },
+        {
+          "id": "token-result",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "200 OK",
+          "tone": "green",
+          "detail": "Ответ: {access_token, …}.",
+          "channel": "direct"
+        },
+        {
+          "id": "resource",
+          "kind": "message",
+          "from": "client",
+          "to": "api",
+          "label": "GET /api/resource",
+          "tone": "cyan",
+          "detail": "Authorization: Bearer <token>.",
+          "channel": "direct"
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "api",
+          "to": "client",
+          "label": "Ответ с ресурсом",
+          "tone": "green",
+          "detail": "Вернуть запрошенный ресурс сервису.",
+          "channel": "direct"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps"
+    },
+    {
+      "id": "refresh-flow",
+      "title": "Refresh Token — обновление",
+      "tone": "amber",
+      "icon": "lucide:refresh-cw",
+      "type": "sequence",
+      "span": 4,
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "blue",
+          "icon": "lucide:app-window",
+          "detail": "Приложение"
+        },
+        {
+          "id": "as",
+          "label": "Сервер авторизации (AS)",
+          "tone": "pink",
+          "icon": "lucide:server"
+        }
+      ],
+      "messages": [
+        {
+          "id": "refresh",
+          "kind": "message",
+          "from": "client",
+          "to": "as",
+          "label": "POST /token",
+          "tone": "cyan",
+          "detail": "grant_type=refresh_token; refresh_token=…. Получить новый access token без повторной аутентификации пользователя.",
+          "channel": "direct"
+        },
+        {
+          "id": "result",
+          "kind": "message",
+          "from": "as",
+          "to": "client",
+          "label": "200 OK",
+          "tone": "green",
+          "detail": "Ответ: {access_token, refresh_token?, expires_in, …}. При ротации выдаётся новый refresh token; для public clients — ротация или sender-constrained refresh tokens (RFC 9700).",
+          "channel": "direct"
+        }
+      ],
+      "caption": "",
+      "numbering": "steps"
+    },
+    {
+      "id": "validation",
+      "type": "list",
+      "span": 3,
+      "tone": "blue",
+      "icon": "lucide:shield-check",
+      "title": "Проверка токенов — Resource Server",
+      "items": [
+        {
+          "label": "JWT (самодостаточный)",
+          "body": "Проверить подпись (alg, ключ из JWKS), доверенный issuer (iss), ожидаемый audience (aud), временные claims (exp, nbf, iat) и права (scope, roles и др.).",
+          "tone": "cyan",
+          "icon": "lucide:file-key"
+        },
+        {
+          "label": "Opaque token (ссылочный)",
+          "body": "Вызвать introspection (RFC 7662); проверить active, scope, exp, aud и необходимые права.",
+          "tone": "pink",
+          "icon": "lucide:search"
+        },
+        {
+          "label": "JWKS",
+          "body": "JSON Web Key Set: публичные ключи AS для проверки подписи JWT, часто /jwks.json.",
+          "tone": "blue",
+          "icon": "lucide:key-round"
+        }
+      ]
+    },
+    {
+      "id": "endpoints",
+      "type": "table",
+      "span": 4,
+      "tone": "blue",
+      "icon": "lucide:server",
+      "title": "Основные эндпоинты AS",
+      "headers": [
+        "Endpoint (пример пути)",
+        "Назначение"
+      ],
+      "rows": [
+        [
+          "/authorize (также /authorization)",
+          "Запрос авторизации: аутентификация, согласие, возврат code."
+        ],
+        [
+          "/token",
+          "Выдача и обновление токенов (authorization_code, refresh_token, client_credentials и др.)."
+        ],
+        [
+          "/introspect",
+          "Проверка статуса/метаданных токена (RFC 7662), обычно opaque."
+        ],
+        [
+          "/revoke",
+          "Отзыв access или refresh tokens (RFC 7009)."
+        ],
+        [
+          "/.well-known/openid-configuration",
+          "Метаданные OIDC discovery: endpoints, JWKS URI, поддерживаемые потоки."
+        ],
+        [
+          "/userinfo (только OIDC)",
+          "Информация о пользователе по access token и scope, например openid profile."
+        ]
+      ]
+    },
+    {
+      "id": "mechanisms",
+      "type": "list",
+      "span": 3,
+      "tone": "pink",
+      "icon": "lucide:shield-check",
+      "title": "Ключевые механизмы",
+      "items": [
+        {
+          "label": "state",
+          "body": "Связывает запрос и ответ; защита от CSRF.",
+          "tone": "cyan",
+          "icon": "lucide:link"
+        },
+        {
+          "label": "nonce (OIDC)",
+          "body": "Привязывает ID Token к запросу аутентификации; защита от replay и подмены.",
+          "tone": "pink",
+          "icon": "lucide:fingerprint"
+        },
+        {
+          "label": "PKCE",
+          "body": "Привязывает обмен authorization code к code_verifier. Обязательно для public clients; рекомендуется для confidential clients (RFC 9700).",
+          "tone": "green",
+          "icon": "lucide:key-round"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "type": "list",
+      "span": 5,
+      "tone": "green",
+      "icon": "lucide:shield-check",
+      "title": "Безопасность: рекомендации",
+      "items": [
+        {
+          "label": "Redirect URI",
+          "body": "Точное совпадение с зарегистрированным redirect_uri (исключение для порта localhost нативных приложений в RFC 9700).",
+          "tone": "green",
+          "icon": "lucide:link"
+        },
+        {
+          "label": "TLS",
+          "body": "Защищать сетевой обмен TLS (HTTPS); loopback redirect нативных приложений — особый случай.",
+          "tone": "green",
+          "icon": "lucide:lock"
+        },
+        {
+          "label": "Минимальные привилегии",
+          "body": "Минимизировать scope и корректно задавать audience.",
+          "tone": "green",
+          "icon": "lucide:target"
+        },
+        {
+          "label": "Логирование токенов",
+          "body": "Не логировать access, refresh и ID tokens.",
+          "tone": "red",
+          "icon": "lucide:eye-off"
+        },
+        {
+          "label": "Секреты public client",
+          "body": "Не хранить client secret в SPA и мобильных приложениях.",
+          "tone": "red",
+          "icon": "lucide:key"
+        },
+        {
+          "label": "PKCE S256",
+          "body": "Обязательно для public clients; рекомендуется для confidential clients (RFC 9700).",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Устаревшие grants",
+          "body": "Избегать Implicit; не использовать ROPC (запрещён RFC 9700).",
+          "tone": "red",
+          "icon": "lucide:ban"
+        },
+        {
+          "label": "Защита refresh token",
+          "body": "Использовать ротацию refresh token или sender-constrained tokens.",
+          "tone": "green",
+          "icon": "lucide:refresh-cw"
+        },
+        {
+          "label": "Proof of possession",
+          "body": "При необходимости использовать DPoP (RFC 9449) или mTLS (RFC 8705).",
+          "tone": "green",
+          "icon": "lucide:fingerprint"
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "type": "table",
+      "span": 7,
+      "tone": "amber",
+      "icon": "lucide:triangle-alert",
+      "title": "Типичные проблемы и диагностика",
+      "headers": [
+        "Симптом / ошибка",
+        "Возможная причина / решение"
+      ],
+      "rows": [
+        [
+          "invalid_grant",
+          "Код истёк или уже использован; неверный code_verifier (PKCE) или refresh_token."
+        ],
+        [
+          "invalid_client",
+          "Ошибка аутентификации клиента: неверный client_id/secret или неподдерживаемый метод."
+        ],
+        [
+          "redirect_uri_mismatch",
+          "redirect_uri не совпадает с зарегистрированным, даже из-за trailing slash."
+        ],
+        [
+          "401 Unauthorized",
+          "Недействительный или просроченный access_token; проверить подпись, exp, iss, aud."
+        ],
+        [
+          "403 Forbidden",
+          "Недостаточно прав (scope) для запрошенного ресурса."
+        ],
+        [
+          "Проблемы проверки JWT",
+          "Неверный ключ или устаревший JWKS; проверить iss, aud, alg."
+        ],
+        [
+          "Ошибки времени",
+          "Расхождение времени (clock skew); синхронизировать NTP."
+        ]
+      ]
+    },
+    {
+      "id": "takeaways",
+      "type": "list",
+      "span": 5,
+      "tone": "green",
+      "icon": "lucide:circle-check",
+      "title": "Ключевые выводы",
+      "items": [
+        {
+          "label": "Делегированный доступ",
+          "body": "OAuth 2.0 — стандарт делегированного доступа к API.",
+          "tone": "green",
+          "icon": "lucide:key"
+        },
+        {
+          "label": "Пользовательские сценарии",
+          "body": "Использовать Authorization Code + PKCE.",
+          "tone": "green",
+          "icon": "lucide:user"
+        },
+        {
+          "label": "Сервисы",
+          "body": "Использовать Client Credentials для доступа сервис-сервис.",
+          "tone": "green",
+          "icon": "lucide:server"
+        },
+        {
+          "label": "Назначение токенов",
+          "body": "Access token — для API; refresh token — для обновления; ID token — только OIDC.",
+          "tone": "green",
+          "icon": "lucide:ticket"
+        },
+        {
+          "label": "Проверка",
+          "body": "Проверять подпись или использовать introspection; контролировать scope и audience.",
+          "tone": "green",
+          "icon": "lucide:shield-check"
+        },
+        {
+          "label": "Security BCP",
+          "body": "Соблюдать RFC 9700 и рекомендации по безопасности.",
+          "tone": "green",
+          "icon": "lucide:lock"
+        }
+      ]
+    }
+  ],
+  "translation": {
+    "source_id": "oauth-2-authorization-atlas",
+    "source_digest": "ae1dbf693a33af6ff10fa3ae658f41ae0792e7b128c7cda6a52db19c5fa4b351"
+  }
+}
