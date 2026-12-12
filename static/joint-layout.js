@@ -4,6 +4,46 @@ const NEONJointLayout = (() => {
   const bottom = placements => placements.reduce((h,p)=>Math.max(h,p.y+p.height),0);
   const overlapX = (a,b) => a.column < b.column+b.span && b.column < a.column+a.span;
 
+  // Treat normal gutters as part of each tile footprint. Flood-fill empty
+  // cells from the sheet perimeter to distinguish cavities from edge space.
+  function shape(placed, columns, gap) {
+    const height=bottom(placed);
+    if (!height) return {voidRatio:0,largestVoid:0,contour:0};
+    const footprints=placed.map(p=>({left:p.column,right:p.column+p.span,
+      top:Math.max(0,p.y-gap/2),bottom:Math.min(height,p.y+p.height+gap/2)}));
+    const edges=[...new Set([0,height,...footprints.flatMap(p=>[p.top,p.bottom])])].sort((a,b)=>a-b);
+    const rows=edges.length-1, cells=new Uint8Array(rows*columns);
+    const tops=Array(columns).fill(height), bottoms=Array(columns).fill(0);
+    for(const p of footprints) {
+      const first=edges.indexOf(p.top), last=edges.indexOf(p.bottom);
+      for(let c=p.left;c<p.right;c++) {
+        tops[c]=Math.min(tops[c],p.top); bottoms[c]=Math.max(bottoms[c],p.bottom);
+        for(let r=first;r<last;r++) cells[r*columns+c]=1;
+      }
+    }
+    function flood(start) {
+      if(cells[start]) return 0;
+      const queue=[start]; cells[start]=2; let area=0;
+      for(let i=0;i<queue.length;i++) {
+        const k=queue[i], r=Math.floor(k/columns), c=k%columns;
+        area+=edges[r+1]-edges[r];
+        for(const next of [c>0?k-1:-1,c+1<columns?k+1:-1,r>0?k-columns:-1,r+1<rows?k+columns:-1]) {
+          if(next>=0 && !cells[next]) { cells[next]=2; queue.push(next); }
+        }
+      }
+      return area;
+    }
+    for(let r=0;r<rows;r++) { flood(r*columns); flood(r*columns+columns-1); }
+    for(let c=0;c<columns;c++) { flood(c); flood((rows-1)*columns+c); }
+    let total=0, largest=0, contour=0;
+    for(let k=0;k<cells.length;k++) if(!cells[k]) {
+      const area=flood(k); total+=area; largest=Math.max(largest,area);
+    }
+    for(let c=1;c<columns;c++) contour+=Math.abs(tops[c]-tops[c-1])+Math.abs(bottoms[c]-bottoms[c-1]);
+    return {voidRatio:total/(columns*height),largestVoid:largest/(columns*height),
+      contour:contour/(2*Math.max(1,columns-1)*height)};
+  }
+
   function setup(items, columns, gap, context) {
     if (!Array.isArray(items)) throw new TypeError('Invalid joint items');
     const base = items.map(({variants,...item})=>item);
@@ -27,9 +67,9 @@ const NEONJointLayout = (() => {
       })];
     });
 
-    function evaluate(placed, complete) {
+    function evaluate(placed, complete, refine=complete) {
       const n=placed.length, h=bottom(placed);
-      if (!n) return {cost:0,heightRatio:0,focus:0,route:0,groups:0,anchors:0,order:0,underfill:0,emptyRatio:0,radial:0,overflow:0,slack:0,widthChange:0};
+      if (!n) return {cost:0,heightRatio:0,focus:0,route:0,groups:0,anchors:0,order:0,underfill:0,emptyRatio:0,radial:0,overflow:0,slack:0,widthChange:0,voidRatio:0,largestVoid:0,contour:0};
       const metrics=semantic.score(placed,complete);
       let inversions=0, overflow=0, slack=0, radial=0, widthChange=0, used=0;
       const ends=Array(columns).fill(0), occupied=Array(columns).fill(0), counts=Array(columns).fill(0);
@@ -61,7 +101,9 @@ const NEONJointLayout = (() => {
       // All terms are dimensionless and refer to the same original geometry.
       const cost=metrics.cost+1.2*metrics.focus+.5*radial+1.5*underfill+
         2.5*order+2.0*overflow+.45*slack+.12*widthChange+.45*emptyRatio;
-      return {...metrics,order,underfill,emptyRatio,radial,overflow,slack,widthChange,cost};
+      const geometry=refine?shape(placed,columns,gap):{voidRatio:0,largestVoid:0,contour:0};
+      return {...metrics,order,underfill,emptyRatio,radial,overflow,slack,widthChange,...geometry,
+        cost:cost+2.4*geometry.voidRatio+.8*geometry.largestVoid+1.2*geometry.contour};
     }
     return {base,choices,evaluate};
   }
@@ -90,7 +132,7 @@ const NEONJointLayout = (() => {
       Math.abs(t.span-base[i].span)<Math.abs(best.span-base[i].span)?t:best));
     const compact=NEONSheetLayout.pack(initial,columns,gap);
     const semantic=NEONSemanticLayout.compose(initial,columns,gap,context);
-    let best=[compact,semantic].reduce((a,b)=>evaluate(a.placements,true).cost<=evaluate(b.placements,true).cost?a:b);
+    let best=[compact,semantic].reduce((a,b)=>evaluate(a.placements,true,false).cost<=evaluate(b.placements,true,false).cost?a:b);
     if (columns===1) return best;
     let beam=[{placements:[],cost:0}];
     for(const [i,options] of eligible.entries()){
@@ -102,7 +144,7 @@ const NEONJointLayout = (() => {
           for(const y of new Set([firstY(sorted,item,column,0,gap),
                                    firstY(sorted,item,column,ordered,gap)])){
             const placements=[...state.placements,{...item,column,y}];
-            next.push({placements,cost:evaluate(placements,complete).cost});
+            next.push({placements,cost:evaluate(placements,complete,false).cost});
           }
         }
       }
@@ -116,10 +158,45 @@ const NEONJointLayout = (() => {
       }
       // Keep a baseline prefix even when its partial score is poor.
       const prefix=best.placements.slice(0,i+1);
-      beam.push({placements:prefix,cost:evaluate(prefix,complete).cost});
+      beam.push({placements:prefix,cost:evaluate(prefix,complete,false).cost});
     }
-    for(const state of beam){
-      if(state.cost<evaluate(best.placements,true).cost)best={height:bottom(state.placements),placements:state.placements};
+    // Evaluate topology on complete candidates, not every partial beam state.
+    let bestCost=Infinity;
+    function consider(placements) {
+      const cost=evaluate(placements,true).cost;
+      if(cost<bestCost) { bestCost=cost; best={height:bottom(placements),placements}; }
+    }
+    consider(compact.placements); consider(semantic.placements);
+    for(const state of beam) consider(state.placements);
+
+    // Refine complete plans with local changes to width, layout and position.
+    // Score topology only for shortlisted placements.
+    for (let pass=0;pass<2;pass++) {
+      const original=best.placements, shortlist=[];
+      const oldCost=bestCost, limit=best.height+gap;
+      for(const [i,current] of original.entries()) {
+        const rest=original.filter((_,j)=>i!==j).sort((a,b)=>a.y-b.y);
+        for(const item of eligible[i]) {
+          for(let column=0;column+item.span<=columns;column++) {
+            const end=Math.max(0,best.height-item.height);
+            const ys=new Set([firstY(rest,item,column,0,gap),
+              firstY(rest,item,column,current.y,gap),end]);
+            for(const y of ys) {
+              if(item.variant===current.variant&&column===current.column&&y===current.y ||
+                  y+item.height>limit) continue;
+              const p={...item,column,y};
+              if(rest.some(q=>overlapX(p,q)&&p.y<q.y+q.height+gap&&q.y<p.y+p.height+gap))continue;
+              const placements=original.map((q,j)=>i===j?p:q);
+              const cost=evaluate(placements,true,false).cost;
+              if(shortlist.length===BEAM && cost>=shortlist.at(-1).cost)continue;
+              shortlist.push({placements,cost});shortlist.sort((a,b)=>a.cost-b.cost);
+              if(shortlist.length>BEAM)shortlist.pop();
+            }
+          }
+        }
+      }
+      for(const state of shortlist) consider(state.placements);
+      if(bestCost>=oldCost)break;
     }
     return best;
   }

@@ -46,6 +46,27 @@ assert(score(holes,6,7,make([[0,0],[2,0],[0,107]])).underfill>
        score(holes,6,7,make([[0,0],[2,0],[0,57]])).underfill);
 assert(score(holes,6,7,make([[0,0],[0,57],[2,0]])).order>0);
 
+// Equal rectangle area and sheet height: distinguish a cavity from edge space.
+const ring=[item(6,40),item(2,60),item(2,60),item(6,40)];
+const ringPlan=right=>({height:154,placements:[
+  {variant:0,span:6,height:40,column:0,y:0},
+  {variant:0,span:2,height:60,column:0,y:47},
+  {variant:0,span:2,height:60,column:right,y:47},
+  {variant:0,span:6,height:40,column:0,y:114}
+]});
+const enclosed=score(ring,6,7,ringPlan(4)), open=score(ring,6,7,ringPlan(2));
+assert.equal(enclosed.emptyRatio,open.emptyRatio);
+assert(Math.abs(enclosed.voidRatio-2*67/(6*154))<1e-12);
+assert.equal(enclosed.largestVoid,enclosed.voidRatio);
+assert.equal(open.voidRatio,0);
+assert.equal(open.largestVoid,0);
+// A standard gutter between full-width rows must not count as a cavity.
+const rows=[item(6,50),item(6,50)];
+const rowScore=score(rows,6,7,baseline(rows,6,7,sheet.pack));
+assert.equal(rowScore.voidRatio,0);assert.equal(rowScore.contour,0);
+const unequal=[item(3,120),item(3,50)];
+assert(score(unequal,6,7,baseline(unequal,6,7,sheet.pack)).contour>0);
+
 let seed=547;
 function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;}
 for(let i=0;i<48;i++){

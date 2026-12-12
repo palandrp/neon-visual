@@ -166,8 +166,12 @@ geometry and scores it relative to the original items. In addition to semantic
 metrics, it returns `order` (fraction of inverted origin pairs), `underfill`
 (normalized vertical gaps within occupied columns), `emptyRatio` (unused
 fraction of the sheet rectangle), `radial` (size-weighted distance penalty),
-`overflow`, `slack` and `widthChange`. All are dimensionless. A lower score is
-preferred; the bounded search does not guarantee a global optimum.
+`overflow`, `slack` and `widthChange`. Complete-plan scoring also includes
+`voidRatio` and `largestVoid` (enclosed empty area and largest enclosed
+region, as fractions of the sheet area, excluding normal gutters) and
+`contour` (normalized variation of the upper and lower column envelopes).
+All are dimensionless. A lower score is preferred; the bounded search does
+not guarantee a global optimum.
 
 `NEONSemanticLayout.scorer(items, columns, gap, context)` exposes the fixed
 `referenceHeight`, `focalIndex` (−1 if absent) and `score(placements, complete)`
