@@ -5,7 +5,12 @@ let stopLayout = null;
 function updateLayout() {
   stopLayout?.();
   stopLayout = null;
-  if (document.querySelector('#adaptive-layout').checked) {
+  const sheet = document.querySelector('#adaptive-sheet').checked;
+  const adaptive = document.querySelector('#adaptive-layout');
+  adaptive.disabled = sheet;
+  if (sheet) {
+    stopLayout = NEONSheetLayout.observe(document.querySelector('#tiles'));
+  } else if (adaptive.checked) {
     stopLayout = NEONTileLayout.observe(document.querySelector('#tiles'));
   }
 }
@@ -32,4 +37,5 @@ async function preview() {
 }
 document.querySelector('#fixture').addEventListener('change',preview);
 document.querySelector('#adaptive-layout').addEventListener('change',updateLayout);
+document.querySelector('#adaptive-sheet').addEventListener('change',updateLayout);
 preview();

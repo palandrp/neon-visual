@@ -73,5 +73,28 @@ paired regions), `valid`, `placement`, `sideFraction`, `columns`, `orientation` 
 Measurements use the mounted theme and viewport. Remeasure after typography
 or width changes. SVGs with intrinsic text geometry retain native size;
 scalable diagrams and non-annotated Cartesian charts use a 12 CSS px
-text-size floor. The host owns tile widths
-and sheet layout. Existing `renderTile` output is unchanged.
+text-size floor. Tile layout alone does not assign widths or sheet positions.
+Existing `renderTile` output is unchanged.
+
+## Sheet layout
+
+Load `static/sheet-layout.js` and `static/sheet-layout.css` after the tile
+layout resources. `NEONSheetLayout.observe(container)` arranges the current
+direct tile children of a mounted `.ex-grid` and returns a cleanup function.
+The grid must use up to 12 equal-width columns. The responsive spans determine
+tile widths; tile heights are measured after internal layout optimization.
+The engine preserves DOM order and orders tile origins top-to-bottom, then
+left-to-right. Sheet height follows content. Unsupported grid configurations
+retain the original grid layout.
+
+Call the cleanup function before replacing tiles or changing layout modes.
+Do not use `NEONTileLayout.observe` on the same children concurrently. Sheet
+layout tracks container widths, tile heights and font changes. Cleanup restores
+the renderer layout. The screen placement rules are not applied when printing.
+
+`NEONSheetLayout.pack(items, columns, gap)` is a DOM-independent geometry port.
+Pass up to 24 items with integer `span` and positive finite `height`, 1–12
+columns and a nonnegative vertical pixel gap. The result contains `height` and
+`placements` in input order, each with `column` (zero-based), `y` (CSS pixels),
+`span` and `height`. The selected packing is no taller than sequential row
+packing of the same rectangles.
