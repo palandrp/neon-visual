@@ -159,12 +159,7 @@ optional `layout` value. The original item is variant 0; subsequent variants
 are numbered from 1. The plan retains the selected variant and its `layout`
 value in each placement. For each tile, only variants with the lowest
 `overflowX` are eligible. Geometric and semantic packings of eligible
-variants are included in the search. On sheets with at least six tiles and four
-columns, the search may reserve a position nearer the center for the main
-visual and reinsert up to three obstructing tiles. This pass retains the
-incumbent if no candidate improves the score and focal position without
-increasing sheet height, enclosed empty area, unused area or the radial
-penalty. It also limits increases in reading-order inversions.
+variants are included in the search.
 
 `NEONJointLayout.evaluate(items, columns, gap, plan, context)` validates plan
 geometry and scores it relative to the original items. In addition to semantic
