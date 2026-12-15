@@ -35,6 +35,35 @@ const overlap={...plan,placements:plan.placements.map(p=>({...p,x:0,y:0}))};
 assert.throws(()=>engine.evaluate(data,overlap),/Invalid formation placement/);
 assert.throws(()=>engine.fit(overlap,{width:100,height:100}),/Invalid formation fit/);
 assert.throws(()=>engine.evaluate(data,{...plan,placements:plan.placements.map((p,i)=>i? p:{...p,w:p.w*.5})}),/Invalid formation placement/);
+const single=[{w:200,h:100}];
+const rectangle=engine.form(single,{targetAspect:2});
+const hm=engine.evaluate(single,rectangle,{targetAspect:2});
+assert.equal(hm.aspect,0);
+assert.equal(hm.hullUtilization,1);
+assert.equal(hm.insideHullSlack,0);
+assert.equal(hm.outsideHullSlack,0);
+assert(Math.abs(hm.ellipticalCircularity-Math.PI/4)<1e-12);
+const pair=[{w:2,h:1},{w:2,h:1}];
+const diagonal={width:4,height:2,focalIndex:0,placements:[
+  {index:0,x:0,y:0,w:2,h:1},{index:1,x:2,y:1,w:2,h:1}]};
+const dm=engine.evaluate(pair,diagonal,{targetAspect:2});
+assert(Math.abs(dm.hullUtilization-2/3)<1e-12);
+assert(Math.abs(dm.insideHullSlack-.25)<1e-12);
+assert(Math.abs(dm.outsideHullSlack-.25)<1e-12);
+for(const targetAspect of [NaN,Infinity,0,.49,3.01]) {
+  assert.throws(()=>engine.form(data,{targetAspect}),/Invalid target aspect/);
+  assert.throws(()=>engine.evaluate(data,plan,{targetAspect}),/Invalid target aspect/);
+}
+for(const targetAspect of [1,1.33,1.78,2]) {
+  const p=engine.form(data,{targetAspect});
+  const m=engine.evaluate(data,p,{gap:8,targetAspect});
+  assert.equal(p.focalIndex,2);
+  assert(Number.isFinite(m.cost)&&Number.isFinite(m.legacyCost));
+  assert(Math.abs(m.emptyRatio-m.insideHullSlack-m.outsideHullSlack)<1e-9);
+}
+const extremes=[{w:1e6,h:.001},{w:.001,h:1e6},{w:100,h:200}];
+const extremePlan=engine.form(extremes,{gap:8});
+assert(Number.isFinite(engine.evaluate(extremes,extremePlan,{gap:8}).cost));
 let state=731;
 const rand=n=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state%n;};
 for(let trial=0;trial<24;trial++){
@@ -45,6 +74,8 @@ for(let trial=0;trial<24;trial++){
   assert.deepEqual(p,q);
   const m=engine.evaluate(items,p,{gap});
   assert(m.emptyRatio>=0 && m.emptyRatio<1);
+  assert(m.hullUtilization>0 && m.hullUtilization<=1);
+  assert(Math.abs(m.emptyRatio-m.insideHullSlack-m.outsideHullSlack)<1e-8);
   assert(p.placements.every((t,i)=>t.index===i&&t.w===items[i].w&&t.h===items[i].h));
   const f=engine.fit(p,{width:1920,height:1080,minScale:.8,maxScale:1.2});
   assert(f.scale>=.8 && f.scale<=1.2);

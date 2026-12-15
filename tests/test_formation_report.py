@@ -1,4 +1,5 @@
 """Formation comparison uses one geometry reference per document."""
+import math
 import unittest
 from formation_report import compare, requests
 
@@ -34,3 +35,13 @@ class FormationReportTests(unittest.TestCase):
         result, = compare([legacy])
         self.assertEqual(result['fits'][0]['source'],'estimated')
         self.assertEqual(result['fits'][0]['width'],600)
+
+    def test_target_aspect(self):
+        result, = compare([row()], target_aspect=2)
+        plan = result['formation_plan']
+        self.assertAlmostEqual(result['formation']['aspect'],
+                               abs(math.log(plan['width']/plan['height']/2)))
+        self.assertIn('legacyCost', result['baseline'])
+        self.assertIn('hullUtilization', result['formation'])
+        with self.assertRaisesRegex(ValueError, 'Invalid target aspect'):
+            compare([row()], target_aspect=0)
