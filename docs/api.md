@@ -185,7 +185,7 @@ DOM dependencies and is not loaded by the gallery. It accepts 1–24 measured
 rectangles in narrative order, each with positive `w` and `h` in reference
 CSS pixels, optional `kind` and optional `importance` (0–1).
 
-`NEONFormationLayout.form(items, {gap=8, focalIndex, targetAspect=1.6}={})` returns
+`NEONFormationLayout.form(items, {gap=8, focalIndex, targetAspect=1.6, groupCompaction=true}={})` returns
 `{width,height,focalIndex,placements}`. Placements retain their original
 index, width and height, with nonnegative `x` and `y` and no overlap. An
 explicit zero-based `focalIndex` takes precedence over importance; without
@@ -201,6 +201,20 @@ inversions relative to that result. Focal distance may increase by at most
 0.04 and top-left inversions by at most ceil(tile count / 4). Route and anchor
 quality remain weighted objectives.
 
+The final refinement tries rigid translations of consecutive tiles, nearby
+rectangles and outer bands, paired exchanges, and axis compaction that
+retains the separation order of overlapping projections. Up to six passes
+select improvements using a lower bound before computing hull geometry.
+Relative to the selected initial formation, refinement cannot increase
+empty area, focal distance, normalized route length, either inversion count, aspect
+deviation or cost, or reduce hull utilization (subject to floating-point
+precision). Anchor error may increase by up to 0.01. Consecutive rectangle
+edge distances are bounded by their initial values or twice the gap,
+whichever is larger, plus 2.5% of the square root of total tile area.
+Substantial crossings of the focal diagonal are rejected. These are
+geometric constraints on narrative order; no semantic group metadata is
+inferred. Set `groupCompaction: false` to measure the initial search alone.
+
 `evaluate(items, plan, {gap=0, focalIndex=plan.focalIndex, targetAspect=1.6}={})` validates the
 rectangles and returns dimensionless metrics, including unused area,
 aspect deviation, focal distance, radial hierarchy, route, anchors and
@@ -212,7 +226,8 @@ bounding-box area. Inside slack includes ordinary gaps; the report measures
 closed cavities separately. `cost` uses the new density-weighted objective;
 `legacyCost` retains the V07.1 objective. Compare scores with identical
 measured items, focal index and target aspect. The report accepts
-`--target-aspect` and records `score_version` and `target_aspect`.
+`--target-aspect` and `--no-group-compaction`. It records the score version,
+target aspect, refinement flag and planner SHA-256.
 
 `fit(plan, {width,height,minScale=1,maxScale=1})` returns a uniformly scaled
 plan with `scale`, `fitsWidth` and `fitsHeight`. The caller must establish

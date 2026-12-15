@@ -45,3 +45,11 @@ class FormationReportTests(unittest.TestCase):
         self.assertIn('hullUtilization', result['formation'])
         with self.assertRaisesRegex(ValueError, 'Invalid target aspect'):
             compare([row()], target_aspect=0)
+
+    def test_group_compaction_ablation(self):
+        initial, = compare([row()], group_compaction=False)
+        refined, = compare([row()])
+        self.assertEqual(initial['baseline'], refined['baseline'])
+        self.assertEqual(initial['focal_index'], refined['focal_index'])
+        self.assertLessEqual(refined['formation']['emptyRatio'],
+                             initial['formation']['emptyRatio'] + 1e-7)

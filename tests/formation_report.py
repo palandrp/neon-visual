@@ -1,9 +1,10 @@
 """Compare viewport-independent formations with measured sheet geometry."""
 import argparse
+import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
-import math
 
 from layout_quality_report import ROOT, cavities
 
@@ -15,7 +16,8 @@ const engine=vm.runInContext('NEONFormationLayout',context);
 const requests=JSON.parse(fs.readFileSync(0,'utf8'));
 const results=requests.map(r=>{
   const start=performance.now();
-  const plan=engine.form(r.items,{gap:r.gap,focalIndex:r.focalIndex??undefined,targetAspect:r.targetAspect});
+  const plan=engine.form(r.items,{gap:r.gap,focalIndex:r.focalIndex??undefined,
+    targetAspect:r.targetAspect,groupCompaction:r.groupCompaction});
   const ms=performance.now()-start;
   return {plan,ms,formation:engine.evaluate(r.items,plan,{gap:r.gap,targetAspect:r.targetAspect}),
     baseline:engine.evaluate(r.items,{...r.baseline,focalIndex:plan.focalIndex},{targetAspect:r.targetAspect}),
@@ -73,12 +75,14 @@ def holes(plan, gap):
     return {'voidRatio':area/size,'largestVoid':largest/size}
 
 
-def compare(rows, reference_width=1920, gap=8, min_scale=1, max_scale=1, focal=None, target_aspect=1.6):
+def compare(rows, reference_width=1920, gap=8, min_scale=1, max_scale=1,
+            focal=None, target_aspect=1.6, group_compaction=True):
     if not math.isfinite(target_aspect) or not .5 <= target_aspect <= 3:
         raise ValueError("Invalid target aspect")
     work = list(requests(rows,reference_width,gap,min_scale,max_scale,focal or {}))
     for request in work:
         request["targetAspect"] = target_aspect
+        request["groupCompaction"] = group_compaction
     raw = subprocess.run(['node','-e',NODE,str(ROOT/'static/formation-layout.js')],
                          input=json.dumps(work),text=True,capture_output=True,check=True)
     results = []
@@ -105,6 +109,8 @@ def main():
     parser.add_argument('--reference-width',type=int,default=1920)
     parser.add_argument('--gap',type=float,default=8)
     parser.add_argument('--target-aspect',type=float,default=1.6,help='Preferred formation width/height ratio (0.5–3)')
+    parser.add_argument('--no-group-compaction', action='store_true',
+                        help='Measure the initial formation without group refinement')
     parser.add_argument('--min-scale',type=float,default=1)
     parser.add_argument('--max-scale',type=float,default=1)
     parser.add_argument('--focal',action='append',default=[],metavar='FIXTURE=INDEX',
@@ -120,10 +126,13 @@ def main():
         except ValueError:
             parser.error('Focal index must be an integer')
     report = json.loads(args.report.read_text(encoding='utf-8'))
-    rows = compare(report[args.series],args.reference_width,args.gap,args.min_scale,args.max_scale,focal,args.target_aspect)
+    rows = compare(report[args.series],args.reference_width,args.gap,args.min_scale,
+                   args.max_scale,focal,args.target_aspect,not args.no_group_compaction)
     print(json.dumps({'source_revision':report.get('baseline_revision' if args.series=='baseline' else 'working_tree_revision'),
                       'series':args.series,'gap':args.gap,'target_aspect':args.target_aspect,
-                      'score_version':2,'min_scale':args.min_scale,
+                      'score_version':2,'group_compaction':not args.no_group_compaction,
+                      'planner_sha256':hashlib.sha256((ROOT/'static/formation-layout.js').read_bytes()).hexdigest(),
+                      'min_scale':args.min_scale,
                       'max_scale':args.max_scale,'results':rows},indent=2,ensure_ascii=False,allow_nan=False))
 
 

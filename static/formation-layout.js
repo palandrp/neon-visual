@@ -3,9 +3,10 @@ const NEONFormationLayout = (() => {
   const VISUAL = new Set(['graph','cycle','loop','hierarchy','architecture','sequence',
     'packet-header','segmented-range','chart','flow','levels']);
   const EPS = 1e-7;
+  const {abs,min,max,hypot,log,sqrt,cos,sin,PI,SQRT2,ceil}=Math;
   const positive = n => Number.isFinite(n) && n >= .001 && n <= 1e6;
   const extent = n => Number.isFinite(n) && n > 0 && n <= 3e8;
-  const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  const distance = (a,b) => hypot(a.x-b.x,a.y-b.y);
   const center = p => ({x:p.x+p.w/2,y:p.y+p.h/2});
   const intersects = (a,b,gap) => a.x < b.x+b.w+gap-EPS &&
     a.x+a.w+gap > b.x+EPS && a.y < b.y+b.h+gap-EPS && a.y+a.h+gap > b.y+EPS;
@@ -30,15 +31,15 @@ const NEONFormationLayout = (() => {
   }
 
   function bounds(placed) {
-    const left=Math.min(...placed.map(p=>p.x)),top=Math.min(...placed.map(p=>p.y));
-    const right=Math.max(...placed.map(p=>p.x+p.w)),bottom=Math.max(...placed.map(p=>p.y+p.h));
+    const left=min(...placed.map(p=>p.x)),top=min(...placed.map(p=>p.y));
+    const right=max(...placed.map(p=>p.x+p.w)),bottom=max(...placed.map(p=>p.y+p.h));
     return {left,top,width:right-left,height:bottom-top};
   }
 
-  function normalize(placed, focalIndex) {
+  function normalize(placed, focalIndex, ordered=false) {
     const b=bounds(placed);
-    return {width:b.width,height:b.height,focalIndex,placements:[...placed]
-      .sort((a,b)=>a.index-b.index).map(p=>({...p,x:p.x-b.left,y:p.y-b.top}))};
+    return {width:b.width,height:b.height,focalIndex,placements:(ordered?placed:[...placed].sort((a,b)=>a.index-b.index))
+      .map(p=>({...p,x:p.x-b.left,y:p.y-b.top}))};
   }
 
   function aspectValue(value) {
@@ -65,40 +66,41 @@ const NEONFormationLayout = (() => {
     for(let i=0;i<hull.length;i++) {
       const a=hull[i],b=hull[(i+1)%hull.length];
       twiceArea+=(a[0]-ox)*(b[1]-oy)-(b[0]-ox)*(a[1]-oy);
-      perimeter+=Math.hypot((a[0]-b[0])/targetAspect,a[1]-b[1]);
+      perimeter+=hypot((a[0]-b[0])/targetAspect,a[1]-b[1]);
     }
-    const hullArea=Math.max(totalArea,twiceArea/2),boxArea=width*height;
+    const hullArea=max(totalArea,twiceArea/2),boxArea=width*height;
     return {hullUtilization:totalArea/hullArea,
-      ellipticalCircularity:Math.min(1,4*Math.PI*hullArea/targetAspect/(perimeter*perimeter)),
+      ellipticalCircularity:min(1,4*PI*hullArea/targetAspect/(perimeter*perimeter)),
       insideHullSlack:(hullArea-totalArea)/boxArea,
-      outsideHullSlack:Math.max(0,1-hullArea/boxArea)};
+      outsideHullSlack:max(0,1-hullArea/boxArea)};
   }
 
-  function score(placements, focal, width, height, totalArea, targetAspect=1.6) {
-    const mid={x:width/2,y:height/2}, diag=Math.hypot(width,height), n=placements.length;
-    const focalDistance=2*distance(center(placements[focal]),mid)/diag;
-    const emptyRatio=Math.max(0,1-totalArea/(width*height));
-    const aspect=Math.abs(Math.log(width/height/targetAspect));
-    const maxArea=Math.max(...placements.map(p=>p.w*p.h));
+  function score(placements, focal, width, height, totalArea, targetAspect=1.6, measureHull=true) {
+    const mid={x:width/2,y:height/2}, diag=hypot(width,height), n=placements.length;
+    const centers=placements.map(center);
+    const focalDistance=2*distance(centers[focal],mid)/diag;
+    const emptyRatio=max(0,1-totalArea/(width*height));
+    const aspect=abs(log(width/height/targetAspect));
+    const maxArea=max(...placements.map(p=>p.w*p.h));
     let radial=0,route=0,inversions=0,directionalInversions=0;
     for(const [i,p] of placements.entries()) {
-      const d=2*distance(center(p),mid)/diag,weight=p.w*p.h/maxArea;
-      radial+=weight*d+(1-weight)*Math.max(0,.35-d)*.35;
-      if(i)route+=distance(center(placements[i-1]),center(p))/diag;
+      const c=centers[i],d=2*distance(c,mid)/diag,weight=p.w*p.h/maxArea;
+      radial+=weight*d+(1-weight)*max(0,.35-d)*.35;
+      if(i)route+=distance(centers[i-1],c)/diag;
       for(let j=0;j<i;j++) {
         const q=placements[j];
-        if(p.y<q.y-EPS || (Math.abs(p.y-q.y)<=EPS && p.x<q.x-EPS))inversions++;
-        if((center(p).x-center(q).x)/width+(center(p).y-center(q).y)/height<-EPS)directionalInversions++;
+        if(p.y<q.y-EPS || (abs(p.y-q.y)<=EPS && p.x<q.x-EPS))inversions++;
+        if((c.x-centers[j].x)/width+(c.y-centers[j].y)/height<-EPS)directionalInversions++;
       }
     }
-    radial/=n; route/=Math.max(1,n-1);
-    const order=inversions/Math.max(1,n*(n-1)/2);
-    const directionOrder=directionalInversions/Math.max(1,n*(n-1)/2);
+    radial/=n; route/=max(1,n-1);
+    const order=inversions/max(1,n*(n-1)/2);
+    const directionOrder=directionalInversions/max(1,n*(n-1)/2);
     const first=placements[0],last=placements.at(-1);
     const anchors=(first.x+width-last.x-last.w)/width+(first.y+height-last.y-last.h)/height;
-    const legacyCost=2.2*emptyRatio+.55*Math.abs(Math.log(width/height))+1.5*focalDistance+.8*radial+
+    const legacyCost=2.2*emptyRatio+.55*abs(log(width/height))+1.5*focalDistance+.8*radial+
       1.4*route+2.6*order+1.8*directionOrder+.7*anchors;
-    const hull=hullMetrics(placements,width,height,totalArea,targetAspect);
+    const hull=measureHull?hullMetrics(placements,width,height,totalArea,targetAspect):{hullUtilization:1};
     const cost=7*emptyRatio+1.5*aspect+2*focalDistance+.5*radial+
       1.4*route+4*order+2.5*directionOrder+1.0*anchors+3*(1-hull.hullUtilization);
     return {emptyRatio,aspect,focalDistance,radial,route,inversions,order,directionalInversions,
@@ -112,7 +114,7 @@ const NEONFormationLayout = (() => {
       throw new TypeError('Invalid formation plan');
     for(const [i,p] of plan.placements.entries()) {
       if(!p || p.index!==i || !Number.isFinite(p.x) || !Number.isFinite(p.y) ||
-          Math.abs(p.w-items[i].w)>EPS || Math.abs(p.h-items[i].h)>EPS ||
+          abs(p.w-items[i].w)>EPS || abs(p.h-items[i].h)>EPS ||
           !positive(p.w) || !positive(p.h) || p.x<-EPS || p.y<-EPS ||
           p.x+p.w>plan.width+EPS || p.y+p.h>plan.height+EPS ||
           plan.placements.slice(0,i).some(q=>intersects(p,q,gap)))
@@ -124,37 +126,46 @@ const NEONFormationLayout = (() => {
   // Place rectangles against existing edges; alternate the side of the
   // narrative diagonal so both halves of the focal region remain usable.
   function build(items, focal, area, gap, seed) {
-    const anchor=items[focal], unit=Math.sqrt(area), n=items.length;
+    const anchor=items[focal], unit=sqrt(area), n=items.length;
     const placed=[{index:focal,x:-anchor.w/2,y:-anchor.h/2,w:anchor.w,h:anchor.h}];
     const indices=items.map((_,i)=>i).filter(i=>i!==focal);
-    if(seed.order==='near')indices.sort((a,b)=>Math.abs(a-focal)-Math.abs(b-focal)||a-b);
+    if(seed.order==='near')indices.sort((a,b)=>abs(a-focal)-abs(b-focal)||a-b);
     if(seed.order==='area')indices.sort((a,b)=>items[b].w*items[b].h-items[a].w*items[a].h||a-b);
     for(const i of indices) {
-      const {w,h}=items[i],rank=i/Math.max(1,n-1), angle=Math.PI*rank;
+      const {w,h}=items[i],rank=i/max(1,n-1), angle=PI*rank;
       const side=((i+(seed.flip?1:0))%2?1:-1);
-      const along=-Math.cos(angle),across=side*Math.sin(angle);
-      const radius=Math.max(unit*.34,(Math.hypot(anchor.w,anchor.h)+Math.hypot(w,h))/3);
-      const target={x:radius*(along+across)/Math.SQRT2*Math.sqrt(seed.aspect),
-        y:radius*(along-across)/Math.SQRT2/Math.sqrt(seed.aspect)};
+      const along=-cos(angle),across=side*sin(angle);
+      const radius=max(unit*.34,(hypot(anchor.w,anchor.h)+hypot(w,h))/3);
+      const target={x:radius*(along+across)/SQRT2*sqrt(seed.aspect),
+        y:radius*(along-across)/SQRT2/sqrt(seed.aspect)};
       let best=null,bestCost=Infinity;
+      const base=bounds(placed),right=max(...placed.map(p=>p.x+p.w)),
+        bottom=max(...placed.map(p=>p.y+p.h));
+      const centers=placed.map(center);
       function consider(x,y) {
+        const xEnd=x+w,yEnd=y+h;
+        for(const q of placed)if(x<q.x+q.w+gap-EPS && xEnd+gap>q.x+EPS &&
+          y<q.y+q.h+gap-EPS && yEnd+gap>q.y+EPS)return;
         const p={index:i,x,y,w,h};
-        if(placed.some(q=>intersects(p,q,gap)))return;
-        const all=[...placed,p],b=bounds(all),c=center(p);
+        const left=min(base.left,x),top=min(base.top,y);
+        const b={left,top,width:max(right,x+w)-left,height:max(bottom,y+h)-top},c=center(p);
         const compact=b.width*b.height/area;
-        const balance=Math.hypot(b.left+b.width/2,b.top+b.height/2)/unit;
-        const shape=Math.abs(Math.log(b.width/b.height/seed.aspect));
+        const balance=hypot(b.left+b.width/2,b.top+b.height/2)/unit;
+        const shape=abs(log(b.width/b.height/seed.aspect));
+        const geometryCost=(seed.density??1.5)*compact+(seed.legacy ? .5 : .8)*shape+.9*balance+
+          seed.target*distance(c,target)/unit;
+        if(geometryCost>=bestCost-EPS)return;
         let order=0,route=0,direction=0;
-        for(const q of placed) {
-          const before=p.y<q.y-EPS || (Math.abs(p.y-q.y)<=EPS&&p.x<q.x-EPS);
+        for(let j=0;j<placed.length;j++) {
+          const q=placed[j];
+          const before=p.y<q.y-EPS || (abs(p.y-q.y)<=EPS&&p.x<q.x-EPS);
           if(before!==(i<q.index))order++;
-          const qc=center(q);
+          const qc=centers[j];
           if((seed.legacy ? c.x-qc.x+c.y-qc.y<-EPS :
             (c.x-qc.x)/b.width+(c.y-qc.y)/b.height<-EPS)!==(i<q.index))direction++;
-          if(Math.abs(i-q.index)===1)route+=distance(c,center(q))/unit;
+          if(abs(i-q.index)===1)route+=distance(c,qc)/unit;
         }
-        const cost=(seed.density??1.5)*compact+(seed.legacy ? .5 : .8)*shape+.9*balance+seed.target*distance(c,target)/unit+
-          seed.orderWeight*(order+.7*direction)/placed.length+.5*route;
+        const cost=geometryCost+seed.orderWeight*(order+.7*direction)/placed.length+.5*route;
         if(cost<bestCost-EPS){best=p;bestCost=cost;}
       }
       for(const q of placed) {
@@ -168,9 +179,8 @@ const NEONFormationLayout = (() => {
       const ys=new Set(placed.flatMap(q=>[q.y-h-gap,q.y+q.h+gap,q.y,q.y+q.h-h]));
       for(const x of xs)for(const y of ys)consider(x,y);
       // Always provide a feasible edge placement, including unequal rectangles.
-      const b=bounds(placed);
-      consider(b.left-w-gap,target.y-h/2);consider(b.left+b.width+gap,target.y-h/2);
-      consider(target.x-w/2,b.top-h-gap);consider(target.x-w/2,b.top+b.height+gap);
+      consider(base.left-w-gap,target.y-h/2);consider(base.left+base.width+gap,target.y-h/2);
+      consider(target.x-w/2,base.top-h-gap);consider(target.x-w/2,base.top+base.height+gap);
       placed.push(best);
     }
     return normalize(placed,focal);
@@ -187,6 +197,9 @@ const NEONFormationLayout = (() => {
       for(const {index} of order) {
         const p=current.placements[index], others=current.placements.filter(q=>q.index!==index);
         const c=center(current.placements[focal]), pc=center(p);
+        const base=bounds(others),right=max(...others.map(q=>q.x+q.w)),
+          bottom=max(...others.map(q=>q.y+q.h)),boxArea=current.width*current.height;
+        const before=(pc.x-c.x)/current.width+(pc.y-c.y)/current.height;
         const xs=new Set([p.x,c.x-p.w/2]),ys=new Set([p.y,c.y-p.h/2]);
         for(const q of others) {
           for(const x of [q.x-p.w-gap,q.x+q.w+gap,q.x,q.x+q.w-p.w])xs.add(x);
@@ -194,14 +207,19 @@ const NEONFormationLayout = (() => {
         }
         let best=current,bestMetrics=metrics;
         for(const x of xs)for(const y of ys) {
-          if(Math.abs(x-p.x)<=EPS&&Math.abs(y-p.y)<=EPS)continue;
-          const moved={...p,x,y},mc=center(moved);
-          const before=(pc.x-c.x)/current.width+(pc.y-c.y)/current.height;
+          if(abs(x-p.x)<=EPS&&abs(y-p.y)<=EPS)continue;
+          if((max(right,x+p.w)-min(base.left,x))*
+             (max(bottom,y+p.h)-min(base.top,y))>boxArea+EPS)continue;
+          const moved={index:p.index,x,y,w:p.w,h:p.h},mc=center(moved);
           const after=(mc.x-c.x)/current.width+(mc.y-c.y)/current.height;
-          if(before*after<0 && Math.abs(before)> .08 && Math.abs(after)> .08)continue;
+          if(before*after<0 && abs(before)> .08 && abs(after)> .08)continue;
           if(others.some(q=>intersects(moved,q,gap)))continue;
-          const next=normalize([...others,moved],focal);
+          const placed=current.placements.slice();placed[index]=moved;
+          const next=normalize(placed,focal,true);
           if(next.width*next.height>current.width*current.height+EPS)continue;
+          // Hull utilization cannot exceed 1; this rank is a lower bound.
+          const lower=score(next.placements,focal,next.width,next.height,area,targetAspect,false);
+          if(rank(lower)>=rank(bestMetrics)-EPS)continue;
           const m=score(next.placements,focal,next.width,next.height,area,targetAspect);
           if(rank(m)>=rank(bestMetrics)-EPS)continue;
           best=next;bestMetrics=m;
@@ -213,12 +231,160 @@ const NEONFormationLayout = (() => {
     return current;
   }
 
-  function form(items, {gap=8,focalIndex,targetAspect=1.6}={}) {
+  function edgeDistance(a,b) {
+    return hypot(max(0,a.x-b.x-b.w,b.x-a.x-a.w),
+      max(0,a.y-b.y-b.h,b.y-a.y-a.h));
+  }
+
+  function groups(placements, focal, gap) {
+    const result=new Map();
+    function add(indices) {
+      if(indices.length===0 || indices.length===placements.length || indices.includes(focal))return;
+      indices.sort((a,b)=>a-b);
+      result.set(indices.join(','),indices);
+    }
+    for(let i=0;i<placements.length;i++) {
+      for(let size=1;size<=3 && i+size<=placements.length;size++)
+        add(Array.from({length:size},(_,j)=>i+j));
+      const p=placements[i];
+      const near=placements.filter(q=>q.index!==i && q.index!==focal).map(q=>({index:q.index,
+        distance:edgeDistance(p,q)})).sort((a,b)=>a.distance-b.distance||a.index-b.index);
+      for(const q of near.slice(0,2))if(q.distance<=gap*2+EPS)add([i,q.index]);
+      if(near.length>=2 && near[1].distance<=gap*2+EPS)add([i,near[0].index,near[1].index]);
+    }
+    // Move entire outer bands, including tiles separated by small internal gaps.
+    for(const [axis,size] of [['x','w'],['y','h']])for(const p of placements) {
+      add(placements.filter(q=>q[axis]+q[size]<=p[axis]+EPS).map(q=>q.index));
+      add(placements.filter(q=>q[axis]>=p[axis]+p[size]-EPS).map(q=>q.index));
+    }
+    return [...result.values()];
+  }
+
+  function squeeze(placements, axis, size, other, otherSize, gap, bias) {
+    const ordered=[...placements].sort((a,b)=>a[axis]-b[axis]||a.index-b.index);
+    const earliest=[],latest=[];
+    function overlaps(a,b) {
+      return a[other]<b[other]+b[otherSize]+gap-EPS &&
+        a[other]+a[otherSize]+gap>b[other]+EPS;
+    }
+    let extent=0;
+    for(const [i,p] of ordered.entries()) {
+      let position=0;
+      for(let j=0;j<i;j++)if(overlaps(p,ordered[j]))
+        position=max(position,earliest[j]+ordered[j][size]+gap);
+      earliest.push(position);
+      extent=max(extent,position+p[size]);
+    }
+    for(let i=ordered.length-1;i>=0;i--) {
+      const p=ordered[i];
+      let position=extent-p[size];
+      for(let j=i+1;j<ordered.length;j++)if(overlaps(p,ordered[j]))
+        position=min(position,latest[j]-p[size]-gap);
+      latest[i]=position;
+    }
+    return ordered.map((p,i)=>({...p,[axis]:earliest[i]+bias*(latest[i]-earliest[i])}));
+  }
+
+  function refineGroups(plan, focal, area, gap, targetAspect) {
+    let current=plan;
+    const initial=score(plan.placements,focal,plan.width,plan.height,area,targetAspect);
+    let metrics=initial;
+    const eligible=m=>m.emptyRatio<=initial.emptyRatio+EPS &&
+      m.focalDistance<=initial.focalDistance+EPS && m.route<=initial.route+EPS &&
+      m.inversions<=initial.inversions && m.directionalInversions<=initial.directionalInversions &&
+      m.aspect<=initial.aspect+EPS && m.anchors<=initial.anchors+.01;
+    const rank=m=>m.cost+2*m.order+2*m.directionOrder;
+    const initialAnchor=center(plan.placements[focal]);
+    const neighborSlack=.025*sqrt(area);
+    const neighborLimits=plan.placements.slice(1).map((p,i)=>
+      max(2*gap,edgeDistance(plan.placements[i],p))+neighborSlack);
+    for(let pass=0;pass<6;pass++) {
+      let best=current,bestMetrics=metrics;
+      const anchor=center(current.placements[focal]);
+      function consider(placements) {
+        const next=normalize(placements,focal);
+        if(next.width*next.height>plan.width*plan.height+EPS) return;
+        // Keep existing close narrative neighbors close and avoid stretching
+        // any consecutive edge by more than a small fraction of tile-area scale.
+        if(next.placements.slice(1).some((p,i)=>
+          edgeDistance(next.placements[i],p)>neighborLimits[i]+EPS))return;
+        const c=center(next.placements[focal]);
+        if(next.placements.some((p,i)=>{
+          const a=center(plan.placements[i]),z=center(p);
+          const before=(a.x-initialAnchor.x)/plan.width+(a.y-initialAnchor.y)/plan.height;
+          const after=(z.x-c.x)/plan.width+(z.y-c.y)/plan.height;
+          return before*after<0 && abs(before)>.08 && abs(after)>.08;
+        }))return;
+        const lower=score(next.placements,focal,next.width,next.height,area,targetAspect,false);
+        if(!eligible(lower)||rank(lower)>=rank(bestMetrics)-EPS)return;
+        const m=score(next.placements,focal,next.width,next.height,area,targetAspect);
+        if(m.hullUtilization<initial.hullUtilization-EPS || m.cost>initial.cost+EPS ||
+          rank(m)>=rank(bestMetrics)-EPS)return;
+        if(next.placements.some((p,i)=>next.placements.slice(0,i).some(q=>intersects(p,q,gap))))return;
+        best=next;bestMetrics=m;
+      }
+      for(const [axis,size,other,otherSize] of [['x','w','y','h'],['y','h','x','w']])
+        for(const bias of [0,.5,1]) {
+          const squeezed=squeeze(current.placements,axis,size,other,otherSize,gap,bias);
+          for(const fraction of [.5,1])consider(squeezed.map(p=>({...p,
+            [axis]:current.placements[p.index][axis]+fraction*(p[axis]-current.placements[p.index][axis])})));
+        }
+      // Exchange inverted origins of two non-focal tiles when both still fit.
+      for(const [i,p] of current.placements.entries())for(const q of current.placements.slice(i+1)) {
+        if(p.index===focal || q.index===focal || (p.y<q.y-EPS || (abs(p.y-q.y)<=EPS&&p.x<=q.x)))continue;
+        for(const centered of [false,true]) {
+          const a={...p,x:q.x+(centered?(q.w-p.w)/2:0),y:q.y+(centered?(q.h-p.h)/2:0)};
+          const b={...q,x:p.x+(centered?(p.w-q.w)/2:0),y:p.y+(centered?(p.h-q.h)/2:0)};
+          const fixed=current.placements.filter(t=>t.index!==i&&t.index!==q.index);
+          if(intersects(a,b,gap)||fixed.some(t=>intersects(a,t,gap)||intersects(b,t,gap)))continue;
+          consider([...fixed,a,b]);
+        }
+      }
+      for(const indices of groups(current.placements,focal,gap)) {
+        const selected=new Set(indices),moving=indices.map(i=>current.placements[i]);
+        const fixed=current.placements.filter(p=>!selected.has(p.index));
+        const b=bounds(moving),offsets=[];
+        for(const [axis,size,other,otherSize] of [['x','w','y','h'],['y','h','x','w']]) {
+          const shifts=new Set();
+          const groupCenter=axis==='x'?b.left+b.width/2:b.top+b.height/2;
+          shifts.add(anchor[axis]-groupCenter);
+          for(const p of moving)for(const q of fixed) {
+            // Contact and edge alignment along the moving axis.
+            if(p[other]<q[other]+q[otherSize]+gap-EPS &&
+              p[other]+p[otherSize]+gap>q[other]+EPS) {
+              shifts.add(q[axis]-p[axis]-p[size]-gap);
+              shifts.add(q[axis]+q[size]+gap-p[axis]);
+            }
+            shifts.add(q[axis]-p[axis]);
+            shifts.add(q[axis]+q[size]-p[axis]-p[size]);
+          }
+          offsets.push([...shifts].filter(d=>abs(d)>EPS).sort((a,b)=>abs(a)-abs(b)||a-b).slice(0,8));
+          for(const delta of shifts) {
+            if(abs(delta)<=EPS)continue;
+            const moved=moving.map(p=>({...p,[axis]:p[axis]+delta}));
+            if(moved.some(p=>fixed.some(q=>intersects(p,q,gap))))continue;
+            consider([...fixed,...moved]);
+          }
+        }
+        if(indices.length<=3)for(const dx of offsets[0])for(const dy of offsets[1]) {
+          const moved=moving.map(p=>({...p,x:p.x+dx,y:p.y+dy}));
+          if(moved.some(p=>fixed.some(q=>intersects(p,q,gap))))continue;
+          consider([...fixed,...moved]);
+        }
+      }
+      if(best===current)break;
+      current=best;metrics=bestMetrics;
+    }
+    return current;
+  }
+
+  function form(items, {gap=8,focalIndex,targetAspect=1.6,groupCompaction=true}={}) {
     const {focal,area}=input(items,gap,focalIndex);
     aspectValue(targetAspect);
+    if(typeof groupCompaction!=='boolean')throw new TypeError('Invalid group compaction flag');
     const candidates=[];
     let legacy=null,legacyCost=Infinity;
-    for(const aspect of new Set([1,targetAspect,Math.min(3,targetAspect*1.25)]))for(const order of ['narrative','near','area'])
+    for(const aspect of new Set([1,targetAspect,min(3,targetAspect*1.25)]))for(const order of ['narrative','near','area'])
       for(const flip of [false,true])for(const [target,orderWeight,density] of (aspect===1?[[.45,3],[1,1.5]]:[[.45,3],[1,1.5],[.25,1,5],[.1,.5,8],[.2,5,5]])) {
         const old=aspect===1;
         const plan=build(items,focal,area,gap,{order,flip,target,orderWeight,aspect,legacy:old,density});
@@ -229,18 +395,18 @@ const NEONFormationLayout = (() => {
     let best=legacy;
     const baseline=evaluate(items,legacy,{gap,targetAspect});
     let bestCost=baseline.cost;
-    const rowAllowance=Math.ceil(items.length/4);
+    const rowAllowance=ceil(items.length/4);
     const acceptable=m=>m.emptyRatio<=baseline.emptyRatio+EPS &&
       m.directionalInversions<=baseline.directionalInversions &&
       m.focalDistance<=baseline.focalDistance+.04 &&
       m.hullUtilization>=baseline.hullUtilization-EPS &&
       m.inversions<=baseline.inversions+rowAllowance && m.aspect<=baseline.aspect+EPS;
-    const pairs=Math.max(1,items.length*(items.length-1)/2);
-    const rank=m=>m.cost+20*Math.max(0,m.directionalInversions-baseline.directionalInversions)/pairs+
-      16*Math.max(0,m.inversions-baseline.inversions-rowAllowance)/pairs+
-      10*Math.max(0,m.focalDistance-baseline.focalDistance-.04)+
-      4*Math.max(0,m.aspect-baseline.aspect)+8*Math.max(0,m.emptyRatio-baseline.emptyRatio)+
-      8*Math.max(0,baseline.hullUtilization-m.hullUtilization);
+    const pairs=max(1,items.length*(items.length-1)/2);
+    const rank=m=>m.cost+20*max(0,m.directionalInversions-baseline.directionalInversions)/pairs+
+      16*max(0,m.inversions-baseline.inversions-rowAllowance)/pairs+
+      10*max(0,m.focalDistance-baseline.focalDistance-.04)+
+      4*max(0,m.aspect-baseline.aspect)+8*max(0,m.emptyRatio-baseline.emptyRatio)+
+      8*max(0,baseline.hullUtilization-m.hullUtilization);
     candidates.sort((a,b)=>rank(a.metrics)-rank(b.metrics));
     for(const plan of new Set([legacy,...candidates.slice(0,5).map(c=>c.plan),
       ...candidates.filter(c=>acceptable(c.metrics)).slice(0,3).map(c=>c.plan)])) {
@@ -249,7 +415,7 @@ const NEONFormationLayout = (() => {
       for(const [p,metrics] of [[plan,evaluate(items,plan,{gap,targetAspect})],[next,m]])
         if(acceptable(metrics)&&metrics.cost<bestCost-EPS){best=p;bestCost=metrics.cost;}
     }
-    return best;
+    return groupCompaction?refineGroups(best,focal,area,gap,targetAspect):best;
   }
 
   function fit(plan, {width,height,minScale=1,maxScale=1}={}) {
@@ -262,7 +428,7 @@ const NEONFormationLayout = (() => {
          p.x<-EPS || p.y<-EPS || p.x+p.w>plan.width+EPS || p.y+p.h>plan.height+EPS ||
          plan.placements.slice(0,i).some(q=>intersects(p,q,0))))
       throw new TypeError('Invalid formation fit');
-    const scale=Math.max(minScale,Math.min(maxScale,width/plan.width,height/plan.height));
+    const scale=max(minScale,min(maxScale,width/plan.width,height/plan.height));
     const w=plan.width*scale,h=plan.height*scale;
     // Scaling changes all distances and dimensions by the same factor.
     // An insufficient viewport does not authorize shrinking below minScale.

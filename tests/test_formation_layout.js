@@ -64,6 +64,36 @@ for(const targetAspect of [1,1.33,1.78,2]) {
 const extremes=[{w:1e6,h:.001},{w:.001,h:1e6},{w:100,h:200}];
 const extremePlan=engine.form(extremes,{gap:8});
 assert(Number.isFinite(engine.evaluate(extremes,extremePlan,{gap:8}).cost));
+assert.throws(()=>engine.form(data,{groupCompaction:1}),/Invalid group compaction flag/);
+const blocks=[{w:200,h:215},{w:234,h:197},{w:88,h:247},{w:306,h:293},
+  {w:292,h:355},{w:462,h:285},{w:100,h:91},{w:106,h:265}].map(Object.freeze);
+const options={gap:8,focalIndex:2};
+const initial=engine.form(blocks,{...options,groupCompaction:false});
+const refined=engine.form(blocks,options);
+const before=engine.evaluate(blocks,initial,options),after=engine.evaluate(blocks,refined,options);
+assert(after.emptyRatio<before.emptyRatio-.01);
+assert(after.hullUtilization>before.hullUtilization+.01);
+assert.deepEqual(engine.form(blocks,options),refined);
+assert.equal(refined.focalIndex,initial.focalIndex);
+// Distances within a translated pair stay unchanged relative to the focal tile.
+const displacement=i=>['x','y'].map(axis=>refined.placements[i][axis]-initial.placements[i][axis]
+  -refined.placements[2][axis]+initial.placements[2][axis]);
+assert(displacement(0).some(d=>Math.abs(d)>1e-7));
+assert(displacement(0).every((d,i)=>Math.abs(d-displacement(1)[i])<1e-7));
+function assertRefinement(items,a,b,gap) {
+  const before=engine.evaluate(items,a,{gap}),after=engine.evaluate(items,b,{gap});
+  for(const key of ['emptyRatio','focalDistance','route','inversions','directionalInversions','aspect','cost'])
+    assert(after[key]<=before[key]+1e-7,`Refinement regressed ${key}`);
+  assert(after.hullUtilization>=before.hullUtilization-1e-7);
+  assert(after.anchors<=before.anchors+.0100001);
+  assert.equal(a.focalIndex,b.focalIndex);
+  const edgeDistance=(p,q)=>Math.hypot(Math.max(0,p.x-q.x-q.w,q.x-p.x-p.w),
+    Math.max(0,p.y-q.y-q.h,q.y-p.y-p.h));
+  const slack=.025*Math.sqrt(items.reduce((sum,t)=>sum+t.w*t.h,0));
+  for(let i=1;i<items.length;i++)assert(edgeDistance(b.placements[i-1],b.placements[i])<=
+    Math.max(2*gap,edgeDistance(a.placements[i-1],a.placements[i]))+slack+1e-7);
+}
+assertRefinement(blocks,initial,refined,8);
 let state=731;
 const rand=n=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state%n;};
 for(let trial=0;trial<24;trial++){
@@ -73,6 +103,7 @@ for(let trial=0;trial<24;trial++){
   const q=trial%6===0?engine.form(items,{gap}):p;
   assert.deepEqual(p,q);
   const m=engine.evaluate(items,p,{gap});
+  assertRefinement(items,engine.form(items,{gap,groupCompaction:false}),p,gap);
   assert(m.emptyRatio>=0 && m.emptyRatio<1);
   assert(m.hullUtilization>0 && m.hullUtilization<=1);
   assert(Math.abs(m.emptyRatio-m.insideHullSlack-m.outsideHullSlack)<1e-8);
@@ -82,4 +113,4 @@ for(let trial=0;trial<24;trial++){
   assert.equal(f.fitsWidth,f.width<=1920+1e-7);
   assert.equal(f.fitsHeight,f.height<=1080+1e-7);
 }
-console.log('Formation geometry: PASS (24 geometry sets, focal hints, collision and scale limits)');
+console.log('Formation geometry: PASS (24 geometry sets, focal hints, group refinement, collision and scale limits)');
