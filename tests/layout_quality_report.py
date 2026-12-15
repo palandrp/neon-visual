@@ -36,13 +36,17 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
 
 
-SNAPSHOT = '''()=>{
+# Use the same measurement implementation on both revisions, even when the
+# baseline does not expose contentSlack. The module is evaluated in a local
+# scope; the page's renderer and planner remain untouched.
+SNAPSHOT = "()=>{\n" + (ROOT/'static/tile-layout.js').read_text(encoding='utf-8') + '''
+
   const grid=document.querySelector('#tiles'), b=grid.getBoundingClientRect();
   return {width:b.width,height:b.height,columns:getComputedStyle(grid).gridTemplateColumns.split(/\\s+/).length,tiles:Array.from(grid.children,t=>{
     const r=t.getBoundingClientRect();
     return {x:r.x-b.x,y:r.y-b.y,w:r.width,h:r.height,
       kind:Array.from(t.classList).find(c=>c.startsWith('ex-type-'))?.slice(8),
-      title:t.querySelector('header h2')?.textContent,svg:Array.from(t.querySelectorAll('svg'),e=>e.outerHTML),
+      title:t.querySelector('header h2')?.textContent,content_slack_px2:NEONTileLayout.contentSlack(t),svg:Array.from(t.querySelectorAll('svg'),e=>e.outerHTML),
       overflow:Array.from(t.querySelectorAll('.ex-diagram-scroll,.ex-graph-scroll,.ex-chart-scroll,.ex-table-scroll'))
         .reduce((n,e)=>n+Math.max(0,e.scrollWidth-e.clientWidth),0),text:t.textContent};
   })};
@@ -130,12 +134,17 @@ def metrics(snapshot, reference, gaps):
     ordered = sorted(range(len(tiles)),key=lambda i:(round(tiles[i]['y'],1),tiles[i]['x']))
     rank = {index:i for i,index in enumerate(ordered)}
     inversions = sum(rank[i]>rank[j] for i in range(len(tiles)) for j in range(i+1,len(tiles)))
-    return {'height_px':round(height,2), 'empty_ratio':round(max(0,1-sum(t['w']*t['h'] for t in tiles)/area),6),
+    occupied = sum(t['w']*t['h'] for t in tiles)
+    slack = sum(min(t['w']*t['h'], max(0,t.get('content_slack_px2',0))) for t in tiles)
+    return {'height_px':round(height,2), 'empty_ratio':round(max(0,1-occupied/area),6),
+            'content_slack_ratio':round(slack/area,6),
+            'effective_empty_ratio':round(max(0,1-(occupied-slack)/area),6),
             'void_ratio':round(total/area,6), 'largest_void_ratio':round(largest/area,6),
             'contour':round(contour,6), 'radial':round(radial,6), 'anchors':round(anchors,6),
             'focal_index':focal, 'focal_distance':round(distance(tiles[focal]),6) if focal is not None else None,
             'reading_inversions':inversions, 'scroll_px':sum(t['overflow'] for t in tiles),
-            'tiles':[{k:t[k] for k in ('title','kind','x','y','w','h','overflow')} for t in tiles]}
+            'tiles':[{**{k:t[k] for k in ('title','kind','x','y','w','h','overflow')},
+                      'content_slack_px2':t.get('content_slack_px2',0)} for t in tiles]}
 
 
 def composition_corpus(root=ROOT):
@@ -143,6 +152,19 @@ def composition_corpus(root=ROOT):
     if not paths:
         raise ValueError('Composition corpus is empty')
     return {path.stem:path.read_bytes() for path in paths}
+
+
+def external_documents(paths):
+    result = {}
+    for path in paths:
+        raw = path.read_bytes()
+        doc = json.loads(raw)
+        if not isinstance(doc,dict) or not isinstance(doc.get('tiles'),list) or not 1 <= len(doc['tiles']) <= 24:
+            raise ValueError(f'Expected a document with 1–24 tiles: {path}')
+        if path.stem in result:
+            raise ValueError(f'Duplicate document name: {path.stem}')
+        result[path.stem] = raw
+    return result
 
 
 def load_document(page, doc):
@@ -215,7 +237,7 @@ def compare(before, after):
     index = lambda rows: {(r['fixture'],tuple(r['viewport']),r['sha256']):r for r in rows}
     a,b = index(before),index(after)
     assert a.keys()==b.keys(), 'fixture corpus changed'
-    fields = ('height_px','empty_ratio','void_ratio','largest_void_ratio','focal_distance',
+    fields = ('height_px','empty_ratio','content_slack_ratio','effective_empty_ratio','void_ratio','largest_void_ratio','focal_distance',
               'contour','radial','anchors','reading_inversions','scroll_px','sync_ms','settle_ms')
     delta = []
     for key in a:
@@ -225,13 +247,13 @@ def compare(before, after):
         scroll_changes = [{'index':i,'title':t['title'],'before_px':p['overflow'],'after_px':t['overflow']}
                           for i,(p,t) in enumerate(zip(old['tiles'],new['tiles'])) if p['overflow'] != t['overflow']]
         delta.append({'fixture':key[0],'viewport':key[1],
-                      **{f:round(new[f]-old[f],6) for f in fields if old[f] is not None and new[f] is not None},
+                      **{f:round(new[f]-old[f],6) for f in fields if old.get(f) is not None and new.get(f) is not None},
                       'scroll_changes':scroll_changes})
     return delta
 
 
 def summarize(delta):
-    fields = ('height_px','empty_ratio','void_ratio','largest_void_ratio','focal_distance',
+    fields = ('height_px','empty_ratio','content_slack_ratio','effective_empty_ratio','void_ratio','largest_void_ratio','focal_distance',
               'contour','radial','anchors','reading_inversions','scroll_px','sync_ms','settle_ms')
     result = {}
     for field in fields:
@@ -249,17 +271,18 @@ def main():
     corpus=parser.add_mutually_exclusive_group()
     corpus.add_argument('--fixtures',nargs='+',help='Limit measurement to named gallery fixtures')
     corpus.add_argument('--composition-corpus',action='store_true',help='Measure the bundled full explanations instead of gallery fixtures')
+    corpus.add_argument('--document',type=Path,nargs='+',help='Measure external JSON documents without adding them to the repository')
     parser.add_argument('--desktop-only',action='store_true',help='Measure the four landscape desktop viewports')
     args=parser.parse_args()
     from playwright.sync_api import sync_playwright
 
     viewports=VIEWPORTS[:4] if args.desktop_only else VIEWPORTS
-    documents=composition_corpus() if args.composition_corpus else None
+    documents=composition_corpus() if args.composition_corpus else external_documents(args.document) if args.document else None
     with TemporaryDirectory() as directory, sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
         try:
             report={'chromium':browser.version,
-                    'corpus':'composition' if documents is not None else 'gallery',
+                    'corpus':'external' if args.document else 'composition' if args.composition_corpus else 'gallery',
                     'working_tree_revision':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
             if args.baseline_ref:
                 revision=subprocess.check_output(['git','rev-parse','--verify',args.baseline_ref+'^{commit}'],cwd=ROOT,text=True).strip()

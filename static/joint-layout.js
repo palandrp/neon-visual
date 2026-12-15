@@ -100,7 +100,7 @@ const NEONJointLayout = (() => {
       radial/=base.length; widthChange/=base.length;
       // All terms are dimensionless and refer to the same original geometry.
       const cost=metrics.cost+1.2*metrics.focus+.5*radial+1.5*underfill+
-        2.5*order+2.0*overflow+.45*slack+.12*widthChange+.45*emptyRatio;
+        2.5*order+2.0*overflow+6.0*slack+.12*widthChange+.45*emptyRatio;
       const geometry=refine?shape(placed,columns,gap):{voidRatio:0,largestVoid:0,contour:0};
       return {...metrics,order,underfill,emptyRatio,radial,overflow,slack,widthChange,...geometry,
         cost:cost+2.4*geometry.voidRatio+.8*geometry.largestVoid+1.2*geometry.contour};

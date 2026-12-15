@@ -56,8 +56,9 @@ the host supplies theme tokens and the surrounding layout.
 Load `static/tile-layout.js` and `static/tile-layout.css` after the rendering
 resources. `NEONTileLayout` operates on mounted `renderTile` elements.
 
-- `measure(tile, widths)` returns geometry candidates for 1–12 positive CSS
-  pixel widths (border box). It does not change the mounted tile.
+- `measure(tile, widths, {contentAware=false}={})` returns geometry candidates for 1–12 positive CSS
+  pixel widths (border box). It does not change the mounted tile. With
+  `contentAware: true`, candidates also contain `contentSlack` in CSS px².
 - `choose(candidates)` selects a valid candidate at one width, preferring less
   internal horizontal scroll, then smaller height and bounding-box slack.
   Returns `null` when none is valid.
@@ -66,6 +67,9 @@ resources. `NEONTileLayout` operates on mounted `renderTile` elements.
 - `optimize(tile)` measures and applies a candidate at its current width.
 - `observe(container)` optimizes its current direct tile children and tracks
   width changes. Returns a cleanup function; call it before replacing children.
+- `contentSlack(tile)` measures unused rectangular space beside SVG graphics
+  and paired content regions, including viewBox letterboxing, in CSS px².
+  It is not a painted-pixel or text-density measurement.
 
 Candidates contain `width`, `height`, `overflowX` (sum of internal scroll
 width excesses), `slack` (unused bounding-box area beside graphics and in
@@ -144,8 +148,11 @@ const stop = NEONSheetLayout.observe(container, {
 });
 ```
 
-The observer measures candidate widths near the responsive span and extends
-the search to the remaining grid widths if none permits a scroll-free layout.
+The observer measures candidate widths near the responsive span, and explores
+additional compact widths for tiles containing SVG graphics on multicolumn
+sheets. If none permits a scroll-free layout, it extends the search to the
+remaining grid widths. Candidates with equal scroll requirements compete
+on height and unused content area. The one-column layout is unchanged.
 It selects width, internal layout and position together. Document spans
 and DOM order are unchanged. Visual origin order is a preference on
 multicolumn sheets and is preserved on single-column sheets. Sheet height

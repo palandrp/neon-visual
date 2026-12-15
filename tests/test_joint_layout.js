@@ -28,6 +28,13 @@ assert.equal(joint.compose([],12,7).height,0);
 assert.throws(()=>joint.compose([item(2,50,[variant(13,10)])],12,7),/Invalid tile variant/);
 assert.throws(()=>joint.compose([item(2,50,[variant(2,0)])],12,7),/Invalid tile variant/);
 assert.throws(()=>joint.compose([item(2,50,[variant(2,10,{slack:-1})])],12,7),/Invalid tile variant/);
+// A native plot with a large blank container must compete with a tight width.
+const wide=[item(12,240,[variant(4,240,{slack:0})],{slack:205000,kind:'sequence'}),
+  item(4,130),item(4,130)];
+const tight=joint.compose(wide,12,7,context);
+assert.equal(tight.placements[0].span,4);
+assert.equal(tight.placements[0].overflowX,0);
+assert(score(wide,12,7,tight).slack<score(wide,12,7,baseline(wide,12,7,sheet.pack)).slack);
 // A shorter but scrolling graphic must not replace a fully visible one.
 const native=[item(4,250,[variant(2,50,{overflowX:400}),variant(6,250)],{kind:'cycle'}),item(6,60)];
 assert.equal(joint.compose(native,12,7,context).placements[0].overflowX,0);

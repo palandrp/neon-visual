@@ -228,6 +228,66 @@ def gallery(page, offline):
             worker.join()
 
 
+def check_content_density(page):
+    """Wide native graphics should not reserve large unused columns."""
+    from layout_quality_report import SNAPSHOT, metrics
+
+    page.goto('about:blank')
+    page.set_viewport_size({'width':3840,'height':2160})
+    page.set_content('''<style>
+      *{box-sizing:border-box}body{margin:0;font:14px system-ui}main{padding:16px}
+      .ex-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+      .ex-tile{padding:10px;border:1px solid;min-width:0}
+      .ex-span-12{grid-column:span 12}.ex-span-3{grid-column:span 3}
+      .ex-tile h2,.ex-caption{margin:0}.ex-caption{font-size:14px}
+      .ex-diagram-scroll{max-width:100%;overflow-x:auto}
+      .ex-sequence-svg{display:block;width:auto;height:auto;max-width:none;margin:auto}
+      @media(max-width:620px){.ex-grid{grid-template-columns:1fr}.ex-tile{grid-column:1}}
+      </style><main><div id="tiles" class="ex-grid"></div></main>''')
+    for name in ('tile-layout.css','sheet-layout.css'):
+        page.add_style_tag(content=(ROOT/'static'/name).read_text(encoding='utf-8'))
+    for name in ('tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js'):
+        page.add_script_tag(content=(ROOT/'static'/name).read_text(encoding='utf-8'))
+    page.evaluate('''()=>{
+      const grid=document.querySelector('#tiles');
+      for(let i=0;i<24;i++){
+        const t=document.createElement('section'), native=i%5===0;
+        t.className=`ex-tile ex-span-${native?12:3} ex-type-${native?'sequence':'metric'}`;
+        t.innerHTML=`<header><h2>Tile ${i+1}</h2></header>`+(native?
+          '<div class="ex-diagram-scroll"><svg class="ex-sequence-svg" width="1000" height="220" viewBox="0 0 1000 220"><text x="20" y="20">Start</text><text x="900" y="20">End</text></svg></div><p class="ex-caption">A short explanation.</p>':
+          '<div style="height:84px">Supporting content</div>');
+        grid.append(t);
+      }
+    }''')
+    reference=page.evaluate(SNAPSHOT)
+    page.evaluate('''()=>{window.stopSheet=NEONSheetLayout.observe(document.querySelector('#tiles'),{jointPlanner:NEONJointLayout.compose})}''')
+    settle(page)
+    result=bounds(page)
+    measured=page.evaluate(SNAPSHOT)
+    row=metrics(measured,reference['tiles'],(8,8))
+    assert row['scroll_px']==0
+    native=[t for t in measured['tiles'] if t['kind']=='sequence']
+    assert all(t['w']<2300 for t in native),native
+    assert all(t['content_slack_px2']<200000 for t in native),native
+    assert result['height']<reference['height'],(reference['height'],result['height'])
+    # SVG viewport width alone overstates occupancy when viewBox aspect differs.
+    letterbox=page.evaluate('''()=>{
+      const t=document.createElement('section');t.className='ex-tile';
+      t.style.width='600px';t.innerHTML='<div class="ex-diagram-scroll"><svg width="100%" height="100" viewBox="0 0 100 100"><rect width="100" height="100"/></svg></div>';
+      document.querySelector('main').append(t);
+      const slack=NEONTileLayout.contentSlack(t);t.remove();return slack;
+    }''')
+    assert letterbox>40000,letterbox
+    page.set_viewport_size({'width':390,'height':844})
+    settle(page)
+    bounds(page)
+    assert page.locator('#tiles .ex-diagram-scroll').evaluate_all('els=>els.every(e=>e.scrollWidth>e.clientWidth)')
+    page.evaluate('stopSheet()')
+    settle(page)
+    assert page.locator('.ex-layout-probe,.ex-sheet-active,.ex-layout-active').count()==0
+    print(f'Content density: PASS (24 tiles, native width, SVG letterboxing, mobile scroll; {reference["height"]:.0f} -> {result["height"]:.0f} px)')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--geometry-only',action='store_true')
@@ -240,6 +300,7 @@ def main():
             page=browser.new_page(viewport={'width':1920,'height':1080})
             page.on('pageerror',lambda e:errors.append(str(e)))
             geometry(page)
+            check_content_density(page)
             if not args.geometry_only:
                 page.close()
                 page=browser.new_page(viewport={'width':1920,'height':1080})

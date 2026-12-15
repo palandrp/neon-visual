@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from layout_quality_report import cavities, compare, composition_corpus, metrics, summarize
+from layout_quality_report import cavities, compare, composition_corpus, external_documents, metrics, summarize
 
 
 def tile(x, y, w, h, kind='list', text='', overflow=0):
@@ -23,6 +23,25 @@ class LayoutQualityTests(unittest.TestCase):
         with TemporaryDirectory() as root:
             with self.assertRaisesRegex(ValueError,'corpus is empty'):
                 composition_corpus(Path(root))
+
+    def test_external_documents(self):
+        with TemporaryDirectory() as root:
+            path = Path(root)/'example.json'
+            raw = b'{"tiles":[{"id":"a"}]}\n'
+            path.write_bytes(raw)
+            self.assertEqual(external_documents([path]), {'example':raw})
+            with self.assertRaisesRegex(ValueError,'Duplicate document'):
+                external_documents([path,path])
+            path.write_text('{"tiles":[]}')
+            with self.assertRaisesRegex(ValueError,'1–24 tiles'):
+                external_documents([path])
+
+    def test_content_slack(self):
+        tiles = [dict(tile(0,0,100,50),content_slack_px2=2500)]
+        row = metrics(dict(width=100,height=50,columns=1,tiles=tiles),tiles,(0,0))
+        self.assertEqual(row['empty_ratio'],0)
+        self.assertEqual(row['content_slack_ratio'],.5)
+        self.assertEqual(row['effective_empty_ratio'],.5)
 
     def test_enclosed_area(self):
         ring = [tile(0,0,600,40), tile(0,47,194,60),
