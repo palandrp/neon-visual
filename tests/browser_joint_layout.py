@@ -288,6 +288,57 @@ def check_content_density(page):
     print(f'Content density: PASS (24 tiles, native width, SVG letterboxing, mobile scroll; {reference["height"]:.0f} -> {result["height"]:.0f} px)')
 
 
+def check_table_density(page):
+    """Short columns should not consume a full desktop row without benefit."""
+    page.goto('about:blank')
+    page.set_viewport_size({'width':3840,'height':2160})
+    page.set_content('<main><div id="tiles" class="ex-grid"></div></main>')
+    for name in ('preview.css','tiles.css','tile-layout.css','sheet-layout.css'):
+        page.add_style_tag(content=(ROOT/'static'/name).read_text(encoding='utf-8'))
+    for name in ('tile-layout.js','sheet-layout.js','semantic-layout.js','joint-layout.js'):
+        page.add_script_tag(content=(ROOT/'static'/name).read_text(encoding='utf-8'))
+    result=page.evaluate('''()=>{
+      const grid=document.querySelector('#tiles');
+      const table=document.createElement('section');
+      table.className='ex-tile ex-type-table ex-span-12';
+      table.innerHTML='<header><h2>Service inventory</h2></header>'+
+        '<div class="ex-table-scroll"><table class="ex-table">'+
+        '<thead><tr><th>Service</th><th>Owner</th><th>State</th></tr></thead><tbody>'+
+        Array.from({length:7},(_,i)=>`<tr><th>Service ${i+1}</th><td>Platform team</td><td>Ready</td></tr>`).join('')+
+        '</tbody></table></div>';
+      for(let i=0;i<12;i++) {
+        if(i===3)grid.append(table);
+        const tile=document.createElement('section');
+        tile.className='ex-tile ex-type-metric ex-span-3';
+        tile.innerHTML='<header><h2>Supporting metric</h2></header><div style="height:100px">Measured value</div>';
+        grid.append(tile);
+      }
+      const [compact,wide]=NEONTileLayout.measure(table,[1000,3000],{contentAware:true});
+      window.original=Array.from(grid.children,t=>t.textContent);
+      window.stopSheet=NEONSheetLayout.observe(grid,{jointPlanner:NEONJointLayout.compose});
+      return {compact,wide};
+    }''')
+    compact,wide=result['compact'],result['wide']
+    assert compact['overflowX']==wide['overflowX']==0
+    assert compact['height']==wide['height'],result
+    assert wide['contentSlack']>compact['contentSlack']*2,result
+    settle(page)
+    bounds(page)
+    table=page.locator('.ex-type-table')
+    width=table.evaluate('t=>t.getBoundingClientRect().width')
+    assert width<2000,width
+    assert table.locator('.ex-table-scroll').evaluate('t=>t.scrollWidth===t.clientWidth')
+    assert page.evaluate("()=>Array.from(document.querySelector('#tiles').children,t=>t.textContent)")==page.evaluate('original')
+    page.set_viewport_size({'width':390,'height':844})
+    settle(page)
+    bounds(page)
+    assert page.evaluate("()=>Array.from(document.querySelector('#tiles').children,t=>t.textContent)")==page.evaluate('original')
+    page.evaluate('stopSheet()')
+    settle(page)
+    assert page.locator('.ex-layout-probe,.ex-sheet-active,.ex-layout-active').count()==0
+    print(f'Table density: PASS (short columns, content, mobile order; desktop width {width:.0f} px)')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--geometry-only',action='store_true')
@@ -301,6 +352,7 @@ def main():
             page.on('pageerror',lambda e:errors.append(str(e)))
             geometry(page)
             check_content_density(page)
+            check_table_density(page)
             if not args.geometry_only:
                 page.close()
                 page=browser.new_page(viewport={'width':1920,'height':1080})

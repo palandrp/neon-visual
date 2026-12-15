@@ -68,8 +68,10 @@ resources. `NEONTileLayout` operates on mounted `renderTile` elements.
 - `observe(container)` optimizes its current direct tile children and tracks
   width changes. Returns a cleanup function; call it before replacing children.
 - `contentSlack(tile)` measures unused rectangular space beside SVG graphics
-  and paired content regions, including viewBox letterboxing, in CSS px².
-  It is not a painted-pixel or text-density measurement.
+  and paired content regions, including viewBox letterboxing, and excess
+  horizontal space shared by all cells in a table column, in CSS px².
+  Normal reading gutters are excluded. This is a geometric estimate, not
+  a painted-pixel measurement.
 
 Candidates contain `width`, `height`, `overflowX` (sum of internal scroll
 width excesses), `slack` (unused bounding-box area beside graphics and in
@@ -149,10 +151,10 @@ const stop = NEONSheetLayout.observe(container, {
 ```
 
 The observer measures candidate widths near the responsive span, and explores
-additional compact widths for tiles containing SVG graphics on multicolumn
-sheets. If none permits a scroll-free layout, it extends the search to the
-remaining grid widths. Candidates with equal scroll requirements compete
-on height and unused content area. The one-column layout is unchanged.
+additional compact widths for tables and tiles containing SVG graphics on
+multicolumn sheets. If none permits a scroll-free layout, it extends the
+search to the remaining grid widths. Candidates with equal scroll requirements
+compete on height and unused content area. The one-column layout is unchanged.
 It selects width, internal layout and position together. Document spans
 and DOM order are unchanged. Visual origin order is a preference on
 multicolumn sheets and is preserved on single-column sheets. Sheet height

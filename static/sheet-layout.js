@@ -53,8 +53,9 @@ const NEONSheetLayout = (() => {
 
   function measureChoices(tile,span,widths) {
     const columns=widths.length, minSpan=Math.min(2,columns);
-    const graphic=columns>1 && tile.querySelector('.ex-diagram-scroll svg,.ex-graph-scroll svg,.ex-chart-scroll svg');
-    const widthsToTry=graphic ? widths.map((_,i)=>i+1) :
+    const density=columns>1 && (tile.matches('.ex-type-table') ||
+      tile.querySelector('.ex-diagram-scroll svg,.ex-graph-scroll svg,.ex-chart-scroll svg'));
+    const widthsToTry=density ? widths.map((_,i)=>i+1) :
       [span,span-1,span+1,Math.floor(span*.6),Math.ceil(span*1.6)];
     const options=[...new Set(widthsToTry
       .map(n=>Math.max(minSpan,Math.min(columns,n))).concat(span))]
@@ -81,7 +82,7 @@ const NEONSheetLayout = (() => {
     }
     const reference=choices.reduce((best,c)=>!best || Math.abs(c.span-span)<Math.abs(best.span-span)?c:best,null);
     const rank=(a,b)=>a.overflowX-b.overflowX ||
-      (graphic ? (a.height*widths[a.span-1]+2*a.slack)-(b.height*widths[b.span-1]+2*b.slack) :
+      (density ? (a.height*widths[a.span-1]+2*a.slack)-(b.height*widths[b.span-1]+2*b.slack) :
         Math.abs(a.span-span)-Math.abs(b.span-span)) || a.height-b.height;
     const ranked=choices.filter(c=>c!==reference).sort(rank);
     // Preserve distinct widths before retaining extra layouts at a width.

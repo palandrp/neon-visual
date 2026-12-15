@@ -137,6 +137,33 @@ const NEONTileLayout = (() => {
     }
   }
 
+  // Count only spare width shared by a whole column, not the short last
+  // line of a paragraph or a single short cell. Keep a normal reading gutter.
+  function tableSlack(tile) {
+    if (!tile.matches('.ex-type-table')) return 0;
+    const table=tile.querySelector('.ex-table');
+    if (!table || !table.rows.length) return 0;
+    const rows=Array.from(table.rows), count=rows[0].cells.length;
+    if (!count || rows.some(row=>row.cells.length!==count ||
+        Array.from(row.cells).some(cell=>cell.colSpan!==1 || cell.rowSpan!==1))) return 0;
+    const view=tile.ownerDocument.defaultView, range=tile.ownerDocument.createRange();
+    let total=0;
+    for(let i=0;i<count;i++) {
+      let spare=Infinity, height=0;
+      for(const row of rows) {
+        const cell=row.cells[i], rect=cell.getBoundingClientRect(), style=view.getComputedStyle(cell);
+        const width=Math.max(0,rect.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+        range.selectNodeContents(cell);
+        const content=range.getBoundingClientRect();
+        const allowance=Math.max(2*parseFloat(style.fontSize),.15*width);
+        spare=Math.min(spare,Math.max(0,width-content.width-allowance));
+        height+=rect.height;
+      }
+      if(Number.isFinite(spare)) total+=spare*height;
+    }
+    return total;
+  }
+
   // Measure unused rectangular regions, including SVG viewBox letterboxing.
   // This is not a count of painted pixels or whitespace within a diagram.
   function contentSlack(tile) {
@@ -156,7 +183,7 @@ const NEONTileLayout = (() => {
         box.height && matrix ? box.height*Math.hypot(matrix.c,matrix.d) : Infinity);
       return sum+Math.max(0,region.clientWidth*region.clientHeight-w*h);
     },0);
-    return Math.min(tile.offsetWidth*tile.offsetHeight,Math.max(0,paired)+unused);
+    return Math.min(tile.offsetWidth*tile.offsetHeight,Math.max(0,paired)+unused+tableSlack(tile));
   }
 
   function geometry(tile,variant,width,contentAware) {
