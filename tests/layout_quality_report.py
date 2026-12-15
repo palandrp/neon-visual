@@ -201,8 +201,11 @@ def measure(browser, root, names=None, viewports=VIEWPORTS, documents=None):
                 assert page.locator('#tiles').evaluate('el=>el.classList.contains("ex-sheet-active")')
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 assert not page.locator('.ex-layout-probe').count()
-                row = metrics(page.evaluate(SNAPSHOT),reference,gaps)
-                result.append({'fixture':name,'sha256':sha256(raw).hexdigest(),'viewport':[width,height],**row,**timing})
+                snapshot = page.evaluate(SNAPSHOT)
+                row = metrics(snapshot,reference,gaps)
+                available_height = page.locator('#tiles').evaluate('el=>Math.max(1,innerHeight-Math.max(0,el.getBoundingClientRect().top+scrollY))')
+                result.append({'fixture':name,'sha256':sha256(raw).hexdigest(),'viewport':[width,height],
+                               'sheet_width_px':snapshot['width'],'available_height_px':available_height,**row,**timing})
             print(f'{root.name}: {name} × {len(viewports)}',file=sys.stderr,flush=True)
         assert not errors and not page.evaluate('window.violations'), (errors,page.evaluate('window.violations'))
         return result

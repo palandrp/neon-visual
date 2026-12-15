@@ -177,3 +177,30 @@ not guarantee a global optimum.
 `referenceHeight`, `focalIndex` (−1 if absent) and `score(placements, complete)`
 for scoring prevalidated partial or complete placements against the same
 reference geometry. The `complete` flag defaults to `true`.
+
+## Formation geometry
+
+`static/formation-layout.js` is a standalone geometry prototype. It has no
+DOM dependencies and is not loaded by the gallery. It accepts 1–24 measured
+rectangles in narrative order, each with positive `w` and `h` in reference
+CSS pixels, optional `kind` and optional `importance` (0–1).
+
+`NEONFormationLayout.form(items, {gap=8, focalIndex}={})` returns
+`{width,height,focalIndex,placements}`. Placements retain their original
+index, width and height, with nonnegative `x` and `y` and no overlap. An
+explicit zero-based `focalIndex` takes precedence over importance; without
+hints the largest visual rectangle is preferred. Formation uses a bounded,
+deterministic search of contact positions and narrative directions, without
+viewport dimensions or grid tracks. Its shape and reading order are soft
+objectives, not guarantees.
+
+`evaluate(items, plan, {gap=0, focalIndex=plan.focalIndex}={})` validates the
+rectangles and returns dimensionless metrics, including unused area,
+aspect deviation, focal distance, radial hierarchy, route, anchors and
+reading inversions (both top-left origin order and diagonal center order).
+Scores are comparable for the same measured items and focal index.
+
+`fit(plan, {width,height,minScale=1,maxScale=1})` returns a uniformly scaled
+plan with `scale`, `fitsWidth` and `fitsHeight`. The caller must establish
+readable scale bounds; the function does not measure fonts or render text.
+A false fit flag requires another layout or scrolling, not further shrinking.
