@@ -69,11 +69,11 @@ const blocks=[{w:200,h:215},{w:234,h:197},{w:88,h:247},{w:306,h:293},
   {w:292,h:355},{w:462,h:285},{w:100,h:91},{w:106,h:265}].map(Object.freeze);
 const options={gap:8,focalIndex:2};
 const initial=engine.form(blocks,{...options,groupCompaction:false});
-const refined=engine.form(blocks,options);
+const refined=engine.form(blocks,{...options,multiState:false});
 const before=engine.evaluate(blocks,initial,options),after=engine.evaluate(blocks,refined,options);
 assert(after.emptyRatio<before.emptyRatio-.01);
 assert(after.hullUtilization>before.hullUtilization+.01);
-assert.deepEqual(engine.form(blocks,options),refined);
+assert.deepEqual(engine.form(blocks,{...options,multiState:false}),refined);
 assert.equal(refined.focalIndex,initial.focalIndex);
 // Distances within a translated pair stay unchanged relative to the focal tile.
 const displacement=i=>['x','y'].map(axis=>refined.placements[i][axis]-initial.placements[i][axis]
@@ -94,6 +94,18 @@ function assertRefinement(items,a,b,gap) {
     Math.max(2*gap,edgeDistance(a.placements[i-1],a.placements[i]))+slack+1e-7);
 }
 assertRefinement(blocks,initial,refined,8);
+assert.throws(()=>engine.form(data,{multiState:1}),/Invalid multi-state flag/);
+assert.deepEqual(engine.form(blocks,{...options,groupCompaction:false,multiState:true}),initial);
+const branching=Object.freeze([{w:276,h:183},{w:410,h:243},{w:196,h:151},
+  {w:446,h:345},{w:408,h:147},{w:218,h:263},{w:496,h:109},
+  {w:266,h:223},{w:192,h:97}].map(Object.freeze));
+const branchOptions={gap:8,focalIndex:3};
+const greedy=engine.form(branching,{...branchOptions,multiState:false});
+const searched=engine.form(branching,branchOptions);
+assertRefinement(branching,greedy,searched,8);
+assert(engine.evaluate(branching,searched,branchOptions).cost<
+  engine.evaluate(branching,greedy,branchOptions).cost-.02);
+assert.deepEqual(engine.form(branching,branchOptions),searched);
 let state=731;
 const rand=n=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state%n;};
 for(let trial=0;trial<24;trial++){
@@ -104,6 +116,7 @@ for(let trial=0;trial<24;trial++){
   assert.deepEqual(p,q);
   const m=engine.evaluate(items,p,{gap});
   assertRefinement(items,engine.form(items,{gap,groupCompaction:false}),p,gap);
+  assertRefinement(items,engine.form(items,{gap,multiState:false}),p,gap);
   assert(m.emptyRatio>=0 && m.emptyRatio<1);
   assert(m.hullUtilization>0 && m.hullUtilization<=1);
   assert(Math.abs(m.emptyRatio-m.insideHullSlack-m.outsideHullSlack)<1e-8);
@@ -113,4 +126,4 @@ for(let trial=0;trial<24;trial++){
   assert.equal(f.fitsWidth,f.width<=1920+1e-7);
   assert.equal(f.fitsHeight,f.height<=1080+1e-7);
 }
-console.log('Formation geometry: PASS (24 geometry sets, focal hints, group refinement, collision and scale limits)');
+console.log('Formation geometry: PASS (24 geometry sets, focal hints, group and multi-state refinement, collision and scale limits)');

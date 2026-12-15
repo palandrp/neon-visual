@@ -185,7 +185,7 @@ DOM dependencies and is not loaded by the gallery. It accepts 1–24 measured
 rectangles in narrative order, each with positive `w` and `h` in reference
 CSS pixels, optional `kind` and optional `importance` (0–1).
 
-`NEONFormationLayout.form(items, {gap=8, focalIndex, targetAspect=1.6, groupCompaction=true}={})` returns
+`NEONFormationLayout.form(items, {gap=8, focalIndex, targetAspect=1.6, groupCompaction=true, multiState=true}={})` returns
 `{width,height,focalIndex,placements}`. Placements retain their original
 index, width and height, with nonnegative `x` and `y` and no overlap. An
 explicit zero-based `focalIndex` takes precedence over importance; without
@@ -215,6 +215,22 @@ Substantial crossings of the focal diagonal are rejected. These are
 geometric constraints on narrative order; no semantic group metadata is
 inferred. Set `groupCompaction: false` to measure the initial search alone.
 
+Multi-state refinement starts from the greedy group result and searches up to
+four levels, retaining at most five distinct states per level. It reuses the
+group moves and tries individual reinsertion at contact coordinates near
+narrative neighbors or the formation center. Separate shortlists favor cost,
+compactness, hull utilization, reading order and focal/route quality. The
+search can temporarily increase area (up to 15%), aspect deviation, focal
+error or narrative inversions within fixed bounds. Every state retains tile
+sizes, indices and minimum gaps. A returned improvement must pass the greedy
+and initial results' metric limits and topology guards.
+Anchor error remains bounded relative to both references. The total and largest
+closed cavity ratios must not increase relative to the greedy result; the
+cavity calculation absorbs the gap plus the report's subpixel tolerance.
+The greedy result is returned if no improvement qualifies. Set `multiState: false`
+to measure greedy group refinement alone. Disabling group compaction also
+disables multi-state refinement.
+
 `evaluate(items, plan, {gap=0, focalIndex=plan.focalIndex, targetAspect=1.6}={})` validates the
 rectangles and returns dimensionless metrics, including unused area,
 aspect deviation, focal distance, radial hierarchy, route, anchors and
@@ -226,8 +242,8 @@ bounding-box area. Inside slack includes ordinary gaps; the report measures
 closed cavities separately. `cost` uses the new density-weighted objective;
 `legacyCost` retains the V07.1 objective. Compare scores with identical
 measured items, focal index and target aspect. The report accepts
-`--target-aspect` and `--no-group-compaction`. It records the score version,
-target aspect, refinement flag and planner SHA-256.
+`--target-aspect`, `--no-group-compaction` and `--no-multi-state`. It records
+the score version, target aspect, refinement flags and planner SHA-256.
 
 `fit(plan, {width,height,minScale=1,maxScale=1})` returns a uniformly scaled
 plan with `scale`, `fitsWidth` and `fitsHeight`. The caller must establish

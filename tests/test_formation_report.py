@@ -53,3 +53,16 @@ class FormationReportTests(unittest.TestCase):
         self.assertEqual(initial['focal_index'], refined['focal_index'])
         self.assertLessEqual(refined['formation']['emptyRatio'],
                              initial['formation']['emptyRatio'] + 1e-7)
+
+    def test_multi_state_ablation(self):
+        greedy, = compare([row()], multi_state=False)
+        searched, = compare([row()])
+        self.assertEqual(greedy['baseline'], searched['baseline'])
+        self.assertEqual(greedy['focal_index'], searched['focal_index'])
+        for key in ('emptyRatio', 'cost', 'voidRatio', 'largestVoid'):
+            self.assertLessEqual(searched['formation'][key], greedy['formation'][key] + 1e-7)
+        self.assertGreaterEqual(searched['formation']['hullUtilization'] + 1e-7,
+                                greedy['formation']['hullUtilization'])
+        initial, = compare([row()], group_compaction=False, multi_state=False)
+        bypass, = compare([row()], group_compaction=False)
+        self.assertEqual(initial['formation_plan'], bypass['formation_plan'])

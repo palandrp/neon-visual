@@ -17,7 +17,7 @@ const requests=JSON.parse(fs.readFileSync(0,'utf8'));
 const results=requests.map(r=>{
   const start=performance.now();
   const plan=engine.form(r.items,{gap:r.gap,focalIndex:r.focalIndex??undefined,
-    targetAspect:r.targetAspect,groupCompaction:r.groupCompaction});
+    targetAspect:r.targetAspect,groupCompaction:r.groupCompaction,multiState:r.multiState});
   const ms=performance.now()-start;
   return {plan,ms,formation:engine.evaluate(r.items,plan,{gap:r.gap,targetAspect:r.targetAspect}),
     baseline:engine.evaluate(r.items,{...r.baseline,focalIndex:plan.focalIndex},{targetAspect:r.targetAspect}),
@@ -76,13 +76,14 @@ def holes(plan, gap):
 
 
 def compare(rows, reference_width=1920, gap=8, min_scale=1, max_scale=1,
-            focal=None, target_aspect=1.6, group_compaction=True):
+            focal=None, target_aspect=1.6, group_compaction=True, multi_state=True):
     if not math.isfinite(target_aspect) or not .5 <= target_aspect <= 3:
         raise ValueError("Invalid target aspect")
     work = list(requests(rows,reference_width,gap,min_scale,max_scale,focal or {}))
     for request in work:
         request["targetAspect"] = target_aspect
         request["groupCompaction"] = group_compaction
+        request["multiState"] = multi_state
     raw = subprocess.run(['node','-e',NODE,str(ROOT/'static/formation-layout.js')],
                          input=json.dumps(work),text=True,capture_output=True,check=True)
     results = []
@@ -111,6 +112,8 @@ def main():
     parser.add_argument('--target-aspect',type=float,default=1.6,help='Preferred formation width/height ratio (0.5–3)')
     parser.add_argument('--no-group-compaction', action='store_true',
                         help='Measure the initial formation without group refinement')
+    parser.add_argument('--no-multi-state', action='store_true',
+                        help='Measure the greedy group refinement without multi-state search')
     parser.add_argument('--min-scale',type=float,default=1)
     parser.add_argument('--max-scale',type=float,default=1)
     parser.add_argument('--focal',action='append',default=[],metavar='FIXTURE=INDEX',
@@ -127,10 +130,11 @@ def main():
             parser.error('Focal index must be an integer')
     report = json.loads(args.report.read_text(encoding='utf-8'))
     rows = compare(report[args.series],args.reference_width,args.gap,args.min_scale,
-                   args.max_scale,focal,args.target_aspect,not args.no_group_compaction)
+                   args.max_scale,focal,args.target_aspect,not args.no_group_compaction,not args.no_multi_state)
     print(json.dumps({'source_revision':report.get('baseline_revision' if args.series=='baseline' else 'working_tree_revision'),
                       'series':args.series,'gap':args.gap,'target_aspect':args.target_aspect,
                       'score_version':2,'group_compaction':not args.no_group_compaction,
+                      'multi_state':not args.no_group_compaction and not args.no_multi_state,
                       'planner_sha256':hashlib.sha256((ROOT/'static/formation-layout.js').read_bytes()).hexdigest(),
                       'min_scale':args.min_scale,
                       'max_scale':args.max_scale,'results':rows},indent=2,ensure_ascii=False,allow_nan=False))
