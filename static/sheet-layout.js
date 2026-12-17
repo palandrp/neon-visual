@@ -110,6 +110,7 @@ const NEONSheetLayout = (() => {
       throw new TypeError('Expected direct visual tile children');
     }
     const view=root.ownerDocument.defaultView;
+    let viewportWidth=view.innerWidth;
     let frame=null, stopped=false, dirty=true, grid=null, signature='';
     const size=()=>root.clientWidth;
     let lastWidth=-1;
@@ -208,10 +209,17 @@ const NEONSheetLayout = (() => {
     }
     function schedule() { if (!stopped && frame===null) frame=view.requestAnimationFrame(run); }
     function refresh() { dirty=true; schedule(); }
+    function viewportResized() {
+      const width=view.innerWidth, widthChanged=width!==viewportWidth;
+      viewportWidth=width;
+      // Narrow layouts depend on width, not browser chrome height.
+      // ResizeObserver still handles actual changes to the measured content.
+      if (widthChanged || width>1200) refresh();
+    }
     const observer=new view.ResizeObserver(schedule);
     function stop() {
       if (stopped) return;
-      stopped=true; observer.disconnect(); view.removeEventListener('resize',refresh);
+      stopped=true; observer.disconnect(); view.removeEventListener('resize',viewportResized);
       root.ownerDocument.fonts?.removeEventListener('loadingdone',refresh);
       root.removeEventListener('toggle',schedule,true);
       if (frame!==null) view.cancelAnimationFrame(frame);
@@ -222,7 +230,7 @@ const NEONSheetLayout = (() => {
     mounts.set(root,stop);
     observer.observe(root);
     for (const tile of children) observer.observe(tile);
-    view.addEventListener('resize',refresh);
+    view.addEventListener('resize',viewportResized);
     root.ownerDocument.fonts?.addEventListener('loadingdone',refresh);
     root.ownerDocument.fonts?.ready.then(()=>{if (!stopped) refresh();});
     root.addEventListener('toggle',schedule,true);

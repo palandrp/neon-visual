@@ -256,6 +256,7 @@ const NEONTileLayout = (() => {
     // The host owns insertion/removal of tiles. Observe their assigned widths,
     // not heights produced by our own layout changes.
     const view=root.ownerDocument.defaultView;
+    let viewportWidth=view.innerWidth;
     const children=tiles(root), widths=new Map();
     let frame=null, stopped=false, force=true;
     function run() {
@@ -272,13 +273,20 @@ const NEONTileLayout = (() => {
     }
     function schedule() { if (!stopped && frame===null) frame=view.requestAnimationFrame(run); }
     function refresh() { force=true; schedule(); }
+    function viewportResized() {
+      const width=view.innerWidth, widthChanged=width!==viewportWidth;
+      viewportWidth=width;
+      // Narrow layouts depend on width, not browser chrome height.
+      // ResizeObserver still handles actual changes to the measured content.
+      if (widthChanged || width>1200) refresh();
+    }
     const observer=new view.ResizeObserver(schedule);
     for (const tile of children) observer.observe(tile);
-    view.addEventListener('resize',refresh);
+    view.addEventListener('resize',viewportResized);
     root.ownerDocument.fonts?.ready.then(refresh);
     run();
     return () => {
-      stopped=true; observer.disconnect(); view.removeEventListener('resize',refresh);
+      stopped=true; observer.disconnect(); view.removeEventListener('resize',viewportResized);
       if (frame!==null) view.cancelAnimationFrame(frame);
       for (const tile of children) reset(tile);
     };

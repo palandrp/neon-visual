@@ -41,3 +41,45 @@ for(let i=0;i<1000;i++){
   check(items,columns,rand(15));
 }
 console.log('Sheet packing: PASS (1000 deterministic cases, bounds, order, spacing and height)');
+
+// Exercise both modes of the real observer, including joint layout hosts.
+for(const joint of [false,true]){
+  const events=new Map(),frames=new Map();
+  let nextFrame=0,prepares=0,observerCallback,disconnected=false;
+  const view={innerWidth:392,innerHeight:785,
+    addEventListener:(name,fn)=>events.set(name,fn),
+    removeEventListener:(name,fn)=>{assert.equal(events.get(name),fn);events.delete(name)},
+    requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame},
+    cancelAnimationFrame:id=>frames.delete(id),
+    matchMedia:()=>({matches:false}),
+    getComputedStyle:()=>{prepares++;return {display:'grid',gridTemplateColumns:root.clientWidth+'px',columnGap:'8px',rowGap:'8px'}},
+    ResizeObserver:class{constructor(fn){observerCallback=fn}observe(){}disconnect(){disconnected=true}}};
+  const classes=()=>Object.assign(new Set(),{remove(...names){names.forEach(name=>this.delete(name))}});
+  const style=()=>({removeProperty(){},setProperty(){}});
+  const root={ownerDocument:{defaultView:view},isConnected:true,children:[],clientWidth:356,
+    matches:s=>s==='.ex-grid',getClientRects:()=>[{}],classList:classes(),style:style(),
+    addEventListener(){},removeEventListener(){}};
+  const tile={parentElement:root,matches:s=>s==='.ex-tile',classList:classes(),style:style(),
+    getBoundingClientRect:()=>({width:root.clientWidth,height:180}),querySelector:()=>null};
+  root.children=[tile];
+  const {observe}=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../static/sheet-layout.js'),'utf8')+'\nNEONSheetLayout;',
+    {NEONTileLayout:{reset(){},optimize(){},apply(){},choose:choices=>choices[0],
+      measure:(tile,widths)=>widths.map(width=>({width,height:179,overflowX:0,slack:0,contentSlack:0,valid:true}))}});
+  function flush(){const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn())}
+  function resize(width,height){Object.assign(view,{innerWidth:width,innerHeight:height});events.get('resize')();flush()}
+  const stop=observe(root,joint?{jointPlanner:pack}:{});
+  assert.equal(prepares,1);
+  for(const height of [841,785,841,785]){
+    resize(392,height);observerCallback();flush();
+  }
+  assert.equal(prepares,1,'height-only mobile resize must not prepare the grid');
+  root.clientWidth=384;resize(420,785);assert.equal(prepares,2);
+  root.clientWidth=360;observerCallback();flush();assert.equal(prepares,3,'container geometry must still refresh');
+  resize(1920,1080);assert.equal(prepares,4);
+  resize(1920,850);assert.equal(prepares,5,'desktop height breakpoints must still refresh');
+  resize(1200,850);assert.equal(prepares,6);
+  resize(1200,785);assert.equal(prepares,6);
+  resize(1201,785);assert.equal(prepares,7);
+  stop();assert(disconnected);assert(!events.has('resize'));
+  console.log('Sheet viewport resize: PASS ('+(joint?'joint':'packing')+')');
+}
