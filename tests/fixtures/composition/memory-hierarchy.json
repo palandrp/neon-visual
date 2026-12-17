@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "id": "memory-hierarchy",
+  "title": "Memory hierarchy and locality",
+  "subtitle": "Why access time, capacity and persistence depend on where data resides.",
+  "language": "en",
+  "tags": [
+    "computer-architecture",
+    "memory"
+  ],
+  "sources": [
+    "OpenSTEM Library, Computer Architecture: Memory hierarchy: https://openstemlibrary.com/computer-architecture-chapter-5"
+  ],
+  "tiles": [
+    {
+      "id": "typical-hierarchy",
+      "title": "Typical hierarchy",
+      "span": 5,
+      "tone": "cyan",
+      "type": "levels",
+      "items": [
+        {
+          "label": "Registers",
+          "body": "Values directly available to instructions.",
+          "tone": "cyan"
+        },
+        {
+          "label": "L1 / L2 caches",
+          "body": "Small fast hardware caches close to a core.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Last-level cache",
+          "body": "Larger cache, often shared.",
+          "tone": "cyan"
+        },
+        {
+          "label": "DRAM",
+          "body": "Main memory, volatile.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Persistent storage",
+          "body": "Retains data across power loss.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "cache-miss-path",
+      "title": "Cache miss path",
+      "span": 8,
+      "tone": "cyan",
+      "type": "flow",
+      "items": [
+        {
+          "label": "CPU request",
+          "body": "Look up address in the relevant cache.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Cache miss",
+          "body": "Request data from the next level.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Fetch line",
+          "body": "Fill a cache line, evicting another if necessary.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Resume",
+          "body": "Return the requested bytes.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "example-access-patterns",
+      "title": "Example access patterns",
+      "span": 7,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "heatmap",
+      "unit": "hits",
+      "caption": "Synthetic hits per address group across three repeated passes.",
+      "data_kind": "illustrative",
+      "source": "Illustrative counts",
+      "series": [
+        {
+          "label": "Sequential pass 1",
+          "tone": "cyan",
+          "values": [
+            8,
+            8,
+            8,
+            8,
+            8,
+            8
+          ]
+        },
+        {
+          "label": "Repeated pass 2",
+          "tone": "amber",
+          "values": [
+            10,
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        },
+        {
+          "label": "Sparse pass 3",
+          "tone": "pink",
+          "values": [
+            2,
+            0,
+            4,
+            0,
+            1,
+            0
+          ]
+        }
+      ],
+      "labels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
+    },
+    {
+      "id": "example-cache-outcomes",
+      "title": "Example cache outcomes",
+      "span": 3,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "donut",
+      "unit": "accesses",
+      "caption": "One hundred illustrative cache lookups.",
+      "data_kind": "illustrative",
+      "source": "Synthetic counts",
+      "series": [
+        {
+          "label": "Count",
+          "tone": "cyan",
+          "values": [
+            90,
+            8,
+            2
+          ]
+        }
+      ],
+      "labels": [
+        "L1 hit",
+        "L2 hit after L1 miss",
+        "Miss both"
+      ]
+    },
+    {
+      "id": "two-level-mean-latency",
+      "title": "Two-level mean latency",
+      "span": 4,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "T = t1 + m1 × (t2 + m2 × tm)",
+      "variables": [
+        {
+          "symbol": "t1",
+          "meaning": "L1 lookup latency"
+        },
+        {
+          "symbol": "t2",
+          "meaning": "Additional L2 lookup latency"
+        },
+        {
+          "symbol": "tm",
+          "meaning": "Additional memory latency"
+        },
+        {
+          "symbol": "m1",
+          "meaning": "L1 miss fraction"
+        },
+        {
+          "symbol": "m2",
+          "meaning": "Conditional L2 miss fraction"
+        }
+      ],
+      "caption": "Costs are incremental and misses at level 2 are conditional on an L1 miss."
+    },
+    {
+      "id": "locality",
+      "title": "Locality",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Temporal",
+          "body": "Recently accessed data may be reused.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Spatial",
+          "body": "Accesses often concentrate near recent addresses.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "performance-caveats",
+      "title": "Performance caveats",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Parallelism",
+          "body": "Multiple memory operations can overlap.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Contention",
+          "body": "Other cores and devices share bandwidth.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Prefetch",
+          "body": "Predictable access patterns may trigger hardware prefetching.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

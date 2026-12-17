@@ -1,0 +1,400 @@
+{
+  "schema_version": 1,
+  "id": "dns-resolution",
+  "title": "DNS resolution",
+  "subtitle": "How recursive resolution discovers authoritative answers and reuses cached records.",
+  "language": "en",
+  "tags": [
+    "dns",
+    "networking"
+  ],
+  "sources": [
+    "RFC 1034 — DNS concepts and facilities: https://www.rfc-editor.org/rfc/rfc1034.html",
+    "RFC 1035 — DNS implementation and specification: https://www.rfc-editor.org/rfc/rfc1035.html"
+  ],
+  "tiles": [
+    {
+      "id": "naming-and-delegation",
+      "title": "Naming and delegation",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Names",
+          "body": "DNS names form a hierarchy of labels.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Zones",
+          "body": "An authoritative zone serves its records and delegation information.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "delegation-tree",
+      "title": "Delegation tree",
+      "span": 5,
+      "tone": "blue",
+      "type": "hierarchy",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Root (.)"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "com"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "net"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "example.com"
+          ],
+          "tone": "green"
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "example.net"
+          ],
+          "tone": "pink"
+        },
+        {
+          "id": "n6",
+          "lines": [
+            "www.example.com"
+          ],
+          "tone": "neutral"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n1",
+          "to": "n3"
+        },
+        {
+          "from": "n2",
+          "to": "n4"
+        },
+        {
+          "from": "n3",
+          "to": "n5"
+        },
+        {
+          "from": "n4",
+          "to": "n6"
+        }
+      ],
+      "caption": "A conceptual name hierarchy. A zone boundary and a label boundary need not coincide."
+    },
+    {
+      "id": "cold-recursive-lookup",
+      "title": "Cold recursive lookup",
+      "span": 10,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "stub",
+          "label": "Stub",
+          "tone": "cyan"
+        },
+        {
+          "id": "resolver",
+          "label": "Resolver",
+          "tone": "blue"
+        },
+        {
+          "id": "root",
+          "label": "Root",
+          "tone": "amber"
+        },
+        {
+          "id": "tld",
+          "label": "TLD",
+          "tone": "green"
+        },
+        {
+          "id": "authority",
+          "label": "Authority",
+          "tone": "pink"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "stub",
+          "label": "Query A www.example.com",
+          "tone": "cyan",
+          "to": "resolver"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "resolver",
+          "label": "Query name",
+          "tone": "blue",
+          "to": "root"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "root",
+          "label": "Referral to .com servers",
+          "tone": "amber",
+          "to": "resolver"
+        },
+        {
+          "id": "m4",
+          "kind": "message",
+          "from": "resolver",
+          "label": "Query name",
+          "tone": "blue",
+          "to": "tld"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "tld",
+          "label": "Referral to example.com",
+          "tone": "green",
+          "to": "resolver"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "resolver",
+          "label": "Query name",
+          "tone": "blue",
+          "to": "authority"
+        },
+        {
+          "id": "m7",
+          "kind": "message",
+          "from": "authority",
+          "label": "A record + TTL",
+          "tone": "pink",
+          "to": "resolver"
+        },
+        {
+          "id": "m8",
+          "kind": "message",
+          "from": "resolver",
+          "label": "Answer",
+          "tone": "blue",
+          "to": "stub"
+        }
+      ],
+      "caption": "Simplified lookup without cached delegations or aliases."
+    },
+    {
+      "id": "common-resource-records",
+      "title": "Common resource records",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Type",
+        "Meaning",
+        "Example"
+      ],
+      "rows": [
+        [
+          "A",
+          "IPv4 address",
+          "192.0.2.1"
+        ],
+        [
+          "AAAA",
+          "IPv6 address",
+          "2001:db8::1"
+        ],
+        [
+          "MX",
+          "Mail exchanger",
+          "Priority + name"
+        ],
+        [
+          "CNAME",
+          "Canonical name",
+          "Alias target"
+        ],
+        [
+          "NS",
+          "Name server",
+          "Delegation or apex"
+        ],
+        [
+          "TXT",
+          "Text data",
+          "Policy or verification"
+        ],
+        [
+          "SOA",
+          "Zone metadata",
+          "Serial, timers"
+        ]
+      ]
+    },
+    {
+      "id": "recursive-vs-authoritative",
+      "title": "Recursive vs authoritative",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Recursive",
+          "body": "Queries other servers or returns cached results.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Authoritative",
+          "body": "Answers from zone data or gives referrals.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "fresh-answer-for",
+      "title": "Fresh answer for",
+      "span": 2,
+      "tone": "green",
+      "type": "metric",
+      "value": 300,
+      "unit": "s",
+      "label": "Example TTL",
+      "caption": "Positive cached records can normally be reused until their TTL expires.",
+      "data_kind": "illustrative",
+      "source": "Worked example"
+    },
+    {
+      "id": "warm-lookup",
+      "title": "Warm lookup",
+      "span": 5,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "stub",
+          "label": "Stub",
+          "tone": "cyan"
+        },
+        {
+          "id": "resolver",
+          "label": "Resolver",
+          "tone": "blue"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "stub",
+          "label": "A www.example.com",
+          "tone": "cyan",
+          "to": "resolver"
+        },
+        {
+          "id": "m2",
+          "kind": "action",
+          "from": "resolver",
+          "label": "Find unexpired cached record",
+          "tone": "blue"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "resolver",
+          "label": "Cached answer",
+          "tone": "blue",
+          "to": "stub"
+        }
+      ],
+      "caption": "The remaining TTL reflects elapsed time."
+    },
+    {
+      "id": "response-conditions",
+      "title": "Response conditions",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Code",
+        "Meaning",
+        "Next step"
+      ],
+      "rows": [
+        [
+          "NOERROR",
+          "Query processed",
+          "Inspect answer and authority"
+        ],
+        [
+          "NXDOMAIN",
+          "Name does not exist",
+          "Respect negative caching"
+        ],
+        [
+          "SERVFAIL",
+          "Server could not complete",
+          "Investigate upstream and validation"
+        ],
+        [
+          "REFUSED",
+          "Server declines query",
+          "Check policy"
+        ]
+      ]
+    },
+    {
+      "id": "operational-checks",
+      "title": "Operational checks",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Delegation",
+          "body": "Compare parent NS references with the child zone.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Transport",
+          "body": "Retry truncated UDP answers over TCP when needed.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Validation",
+          "body": "DNSSEC authenticates signed DNS data when a valid chain exists.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Scope",
+          "body": "DNSSEC does not encrypt queries.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

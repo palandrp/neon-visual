@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "id": "http-caching",
+  "title": "HTTP caching",
+  "subtitle": "Freshness, validation and how shared caches separate responses.",
+  "language": "en",
+  "tags": [
+    "http",
+    "caching"
+  ],
+  "sources": [
+    "RFC 9111 — HTTP Caching: https://www.rfc-editor.org/rfc/rfc9111.html"
+  ],
+  "tiles": [
+    {
+      "id": "cache-placement",
+      "title": "Cache placement",
+      "span": 5,
+      "tone": "blue",
+      "type": "architecture",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Browser"
+          ],
+          "tone": "cyan",
+          "layer": 0
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Shared cache"
+          ],
+          "tone": "blue",
+          "layer": 1
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Origin"
+          ],
+          "tone": "amber",
+          "layer": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n2",
+          "to": "n3"
+        }
+      ],
+      "caption": "A response can be reused from a private browser cache or an intermediary cache."
+    },
+    {
+      "id": "response-directives",
+      "title": "Response directives",
+      "span": 6,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Directive",
+        "Effect",
+        "Caveat"
+      ],
+      "rows": [
+        [
+          "max-age=N",
+          "Freshness lifetime",
+          "Seconds"
+        ],
+        [
+          "s-maxage=N",
+          "Shared-cache freshness",
+          "Overrides max-age in shared caches"
+        ],
+        [
+          "no-cache",
+          "Validate before reuse",
+          "May still be stored"
+        ],
+        [
+          "no-store",
+          "Do not store this response",
+          "Not a retroactive purge"
+        ],
+        [
+          "private",
+          "Shared cache must not store",
+          "Private cache may store"
+        ],
+        [
+          "public",
+          "Explicitly permit caching",
+          "Other constraints still apply"
+        ],
+        [
+          "must-revalidate",
+          "Stale response requires validation",
+          "No unvalidated stale reuse under this directive"
+        ]
+      ]
+    },
+    {
+      "id": "fresh-cache-hit",
+      "title": "Fresh cache hit",
+      "span": 5,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "cyan"
+        },
+        {
+          "id": "cache",
+          "label": "Cache",
+          "tone": "blue"
+        },
+        {
+          "id": "origin",
+          "label": "Origin",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "client",
+          "label": "GET /style.css",
+          "tone": "cyan",
+          "to": "cache"
+        },
+        {
+          "id": "m2",
+          "kind": "action",
+          "from": "cache",
+          "label": "Match key, inspect freshness",
+          "tone": "blue"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "cache",
+          "label": "200 cached representation",
+          "tone": "blue",
+          "to": "client",
+          "detail": "Origin is not contacted."
+        }
+      ],
+      "caption": "A stored response may be served directly while fresh if request and response constraints allow."
+    },
+    {
+      "id": "conditional-revalidation",
+      "title": "Conditional revalidation",
+      "span": 8,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "cyan"
+        },
+        {
+          "id": "cache",
+          "label": "Cache",
+          "tone": "blue"
+        },
+        {
+          "id": "origin",
+          "label": "Origin",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "client",
+          "label": "GET /style.css",
+          "tone": "cyan",
+          "to": "cache"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "cache",
+          "label": "If-None-Match: \"v7\"",
+          "tone": "blue",
+          "to": "origin"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "origin",
+          "label": "304 Not Modified",
+          "tone": "amber",
+          "to": "cache"
+        },
+        {
+          "id": "m4",
+          "kind": "action",
+          "from": "cache",
+          "label": "Update stored metadata",
+          "tone": "blue"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "cache",
+          "label": "200 + stored body",
+          "tone": "blue",
+          "to": "client"
+        }
+      ],
+      "caption": "A 304 has no representation body. The cache reuses the stored body after validation."
+    },
+    {
+      "id": "validators",
+      "title": "Validators",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Header",
+        "Purpose"
+      ],
+      "rows": [
+        [
+          "ETag",
+          "Opaque representation identifier"
+        ],
+        [
+          "If-None-Match",
+          "Condition on entity tag"
+        ],
+        [
+          "Last-Modified",
+          "Modification time"
+        ],
+        [
+          "If-Modified-Since",
+          "Date-based condition"
+        ]
+      ]
+    },
+    {
+      "id": "simplified-freshness-test",
+      "title": "Simplified freshness test",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "current_age < freshness_lifetime",
+      "variables": [],
+      "caption": "Actual HTTP age calculation also accounts for Age, Date, request timing and resident time."
+    },
+    {
+      "id": "vary-and-representation-keys",
+      "title": "Vary and representation keys",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Vary: Accept-Encoding",
+          "body": "Reuse only for a matching request encoding preference.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Vary: *",
+          "body": "A stored response cannot match a later request through normal selection.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "protect-private-data",
+      "title": "Protect private data",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Authentication",
+          "body": "Shared reuse has additional restrictions for authorized requests.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Key scope",
+          "body": "Ensure tenant and user-specific data cannot leak through shared cache reuse.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Invalidation",
+          "body": "Versioned resources let clients fetch a new URL when contents change.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "representation-lifecycle",
+      "title": "Representation lifecycle",
+      "span": 5,
+      "tone": "green",
+      "type": "cycle",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Fetch"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Store"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Fresh reuse"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Stale"
+          ],
+          "tone": "green"
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Validate"
+          ],
+          "tone": "pink"
+        }
+      ],
+      "caption": "A stored response may be updated, replaced or discarded.",
+      "center": "Cache"
+    },
+    {
+      "id": "illustrative-freshness",
+      "title": "Illustrative freshness",
+      "span": 2,
+      "tone": "green",
+      "type": "metric",
+      "value": 600,
+      "unit": "s",
+      "label": "max-age",
+      "caption": "A ten-minute freshness lifetime.",
+      "data_kind": "illustrative",
+      "source": "Worked example"
+    }
+  ]
+}

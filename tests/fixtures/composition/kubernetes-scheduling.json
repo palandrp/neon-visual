@@ -1,0 +1,513 @@
+{
+  "schema_version": 1,
+  "id": "kubernetes-scheduling",
+  "title": "Kubernetes pod scheduling",
+  "subtitle": "How the scheduler selects a feasible node and the kubelet starts the assigned workload.",
+  "language": "en",
+  "tags": [
+    "kubernetes",
+    "scheduling"
+  ],
+  "sources": [
+    "Kubernetes documentation — Scheduler: https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+    "Kubernetes documentation — Assigning Pods to Nodes: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/",
+    "Kubernetes documentation — Taints and Tolerations: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  ],
+  "tiles": [
+    {
+      "id": "from-desired-state-to-execution",
+      "title": "From desired state to execution",
+      "span": 6,
+      "tone": "blue",
+      "type": "architecture",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "API server"
+          ],
+          "tone": "cyan",
+          "layer": 0
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Scheduler"
+          ],
+          "tone": "blue",
+          "layer": 1
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Control loops"
+          ],
+          "tone": "amber",
+          "layer": 1
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Node A kubelet"
+          ],
+          "tone": "green",
+          "layer": 2
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Node B kubelet"
+          ],
+          "tone": "pink",
+          "layer": 2
+        },
+        {
+          "id": "n6",
+          "lines": [
+            "Pod containers"
+          ],
+          "tone": "neutral",
+          "layer": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n1",
+          "to": "n3"
+        },
+        {
+          "from": "n2",
+          "to": "n1"
+        },
+        {
+          "from": "n3",
+          "to": "n1"
+        },
+        {
+          "from": "n1",
+          "to": "n4"
+        },
+        {
+          "from": "n1",
+          "to": "n5"
+        },
+        {
+          "from": "n4",
+          "to": "n6"
+        }
+      ],
+      "caption": "Controllers create Pods, scheduler binds a Pod to a node, and the assigned kubelet reconciles local containers."
+    },
+    {
+      "id": "scheduling-and-startup",
+      "title": "Scheduling and startup",
+      "span": 9,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "api-server",
+          "label": "API server",
+          "tone": "cyan"
+        },
+        {
+          "id": "scheduler",
+          "label": "Scheduler",
+          "tone": "blue"
+        },
+        {
+          "id": "kubelet",
+          "label": "Kubelet",
+          "tone": "amber"
+        },
+        {
+          "id": "runtime",
+          "label": "Runtime",
+          "tone": "green"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "api-server",
+          "label": "Unscheduled Pod observed",
+          "tone": "cyan",
+          "to": "scheduler"
+        },
+        {
+          "id": "m2",
+          "kind": "action",
+          "from": "scheduler",
+          "label": "Filter and score nodes",
+          "tone": "blue"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "scheduler",
+          "label": "Bind Pod to selected node",
+          "tone": "blue",
+          "to": "api-server"
+        },
+        {
+          "id": "m4",
+          "kind": "message",
+          "from": "api-server",
+          "label": "Assigned Pod observed",
+          "tone": "cyan",
+          "to": "kubelet"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "kubelet",
+          "label": "Prepare sandbox and containers",
+          "tone": "amber",
+          "to": "runtime"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "runtime",
+          "label": "Container status",
+          "tone": "green",
+          "to": "kubelet"
+        },
+        {
+          "id": "m7",
+          "kind": "message",
+          "from": "kubelet",
+          "label": "Update Pod status",
+          "tone": "amber",
+          "to": "api-server"
+        }
+      ],
+      "caption": "Simplified default scheduler flow. A scheduling success precedes image pulls and container startup."
+    },
+    {
+      "id": "filter",
+      "title": "Filter",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Feasible nodes",
+          "body": "Exclude nodes that violate required constraints.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Requests",
+          "body": "Check resource requests against schedulable capacity.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "title": "Score",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Preferences",
+          "body": "Rank feasible nodes using configured plugins.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Selection",
+          "body": "Choose a highest-ranked feasible node subject to scheduler behavior.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "resource-example",
+      "title": "Resource example",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Node",
+        "CPU free by requests",
+        "Memory free",
+        "Fits 0.5 CPU, 1 GiB?"
+      ],
+      "rows": [
+        [
+          "A",
+          "0.8",
+          "2 GiB",
+          "Yes"
+        ],
+        [
+          "B",
+          "0.2",
+          "4 GiB",
+          "No"
+        ],
+        [
+          "C",
+          "2.0",
+          "0.5 GiB",
+          "No"
+        ]
+      ]
+    },
+    {
+      "id": "remaining-requested-capacity",
+      "title": "Remaining requested capacity",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "free = allocatable − requested",
+      "variables": [],
+      "caption": "Example resource accounting. Actual scheduler plugins consider Pod overhead, init containers and other constraints."
+    },
+    {
+      "id": "constraint-types",
+      "title": "Constraint types",
+      "span": 5,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Constraint",
+        "Hard or soft",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "nodeSelector",
+          "Hard",
+          "Requires all named labels"
+        ],
+        [
+          "Required node affinity",
+          "Hard",
+          "Requires a matching term"
+        ],
+        [
+          "Preferred node affinity",
+          "Soft",
+          "Influences score"
+        ],
+        [
+          "NoSchedule taint",
+          "Hard unless tolerated",
+          "Repels new Pods"
+        ],
+        [
+          "Topology spread",
+          "Configurable",
+          "Limits or discourages skew"
+        ],
+        [
+          "Required Pod anti-affinity",
+          "Hard",
+          "Avoids matching Pods in topology domain"
+        ]
+      ]
+    },
+    {
+      "id": "tolerations",
+      "title": "Tolerations",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Purpose",
+          "body": "Allow a Pod to tolerate a matching taint.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Important",
+          "body": "A toleration does not attract the Pod to that node by itself.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "topology-domains",
+      "title": "Topology domains",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Zone",
+          "body": "Spread replicas across failure domains.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Hostname",
+          "body": "Spread workloads across nodes.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Constraints",
+          "body": "Choose topology key and allowed skew to match availability needs.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "illustrative-cpu-allocation",
+      "title": "Illustrative CPU allocation",
+      "span": 5,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "bar",
+      "unit": "CPU cores",
+      "caption": "Requested CPU, compared with allocatable capacity.",
+      "data_kind": "illustrative",
+      "source": "Synthetic node state",
+      "series": [
+        {
+          "label": "Requested",
+          "tone": "cyan",
+          "values": [
+            3.2,
+            3.8,
+            2.0
+          ]
+        },
+        {
+          "label": "Allocatable",
+          "tone": "amber",
+          "values": [
+            4,
+            4,
+            4
+          ]
+        }
+      ],
+      "labels": [
+        "Node A",
+        "Node B",
+        "Node C"
+      ]
+    },
+    {
+      "id": "pending-causes",
+      "title": "Pending causes",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Message family",
+        "Investigate"
+      ],
+      "rows": [
+        [
+          "Insufficient cpu",
+          "Requests and available capacity"
+        ],
+        [
+          "Untolerated taint",
+          "Taints and tolerations"
+        ],
+        [
+          "Affinity mismatch",
+          "Node labels and required expressions"
+        ],
+        [
+          "Unbound PVC",
+          "Storage class, binding mode and volume topology"
+        ]
+      ]
+    },
+    {
+      "id": "preemption",
+      "title": "Preemption",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Priority",
+          "body": "A higher-priority Pod may cause lower-priority Pods to be evicted if that makes placement feasible.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Limits",
+          "body": "Preemption cannot solve every hard constraint.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "binding-vs-running",
+      "title": "Binding vs running",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Scheduled",
+          "body": "Pod has been assigned to a node.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Running",
+          "body": "The Pod is bound, all containers have been created, and at least one container is running or starting/restarting. Readiness is separate.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "node-pressure",
+      "title": "Node pressure",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Admission and eviction",
+          "body": "The kubelet can evict Pods under resource pressure.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Rescheduling",
+          "body": "A controller may create replacement Pods that are scheduled again.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-order",
+      "title": "Diagnostic order",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Events",
+          "body": "Read FailedScheduling and subsequent events.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Node",
+          "body": "Inspect allocatable resources, labels and taints.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Pod",
+          "body": "Check requests, selector, affinities and PVCs.",
+          "tone": "cyan"
+        },
+        {
+          "label": "After binding",
+          "body": "Inspect kubelet, runtime, image and readiness failures.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

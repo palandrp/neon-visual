@@ -1,0 +1,652 @@
+{
+  "schema_version": 1,
+  "id": "raft-consensus",
+  "title": "Raft consensus",
+  "subtitle": "Leader election, log replication and quorum behavior in a replicated state machine.",
+  "language": "en",
+  "tags": [
+    "raft",
+    "consensus",
+    "distributed-systems"
+  ],
+  "sources": [
+    "Ongaro and Ousterhout, In Search of an Understandable Consensus Algorithm: https://raft.github.io/"
+  ],
+  "tiles": [
+    {
+      "id": "five-member-cluster",
+      "title": "Five-member cluster",
+      "span": 6,
+      "tone": "blue",
+      "type": "architecture",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Client"
+          ],
+          "tone": "cyan",
+          "layer": 0
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Leader"
+          ],
+          "tone": "blue",
+          "layer": 1
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Follower A"
+          ],
+          "tone": "amber",
+          "layer": 2
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Follower B"
+          ],
+          "tone": "green",
+          "layer": 2
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Follower C"
+          ],
+          "tone": "pink",
+          "layer": 2
+        },
+        {
+          "id": "n6",
+          "lines": [
+            "Follower D"
+          ],
+          "tone": "neutral",
+          "layer": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n2",
+          "to": "n3"
+        },
+        {
+          "from": "n2",
+          "to": "n4"
+        },
+        {
+          "from": "n2",
+          "to": "n5"
+        },
+        {
+          "from": "n2",
+          "to": "n6"
+        }
+      ],
+      "caption": "A majority of three is required for progress in a five-member cluster."
+    },
+    {
+      "id": "majority",
+      "title": "Majority",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "q = floor(n / 2) + 1",
+      "variables": [
+        {
+          "symbol": "n",
+          "meaning": "Number of voting members"
+        }
+      ],
+      "caption": "A connected group smaller than q cannot form a majority."
+    },
+    {
+      "id": "cluster-size",
+      "title": "Cluster size",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Members",
+        "Majority",
+        "Failures tolerated"
+      ],
+      "rows": [
+        [
+          "1",
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "2",
+          "0"
+        ],
+        [
+          "3",
+          "2",
+          "1"
+        ],
+        [
+          "4",
+          "3",
+          "1"
+        ],
+        [
+          "5",
+          "3",
+          "2"
+        ],
+        [
+          "7",
+          "4",
+          "3"
+        ]
+      ]
+    },
+    {
+      "id": "replicated-write",
+      "title": "Replicated write",
+      "span": 8,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "cyan"
+        },
+        {
+          "id": "leader",
+          "label": "Leader",
+          "tone": "blue"
+        },
+        {
+          "id": "follower-a",
+          "label": "Follower A",
+          "tone": "amber"
+        },
+        {
+          "id": "follower-b",
+          "label": "Follower B",
+          "tone": "green"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "client",
+          "label": "Command",
+          "tone": "cyan",
+          "to": "leader"
+        },
+        {
+          "id": "m2",
+          "kind": "action",
+          "from": "leader",
+          "label": "Append to own log",
+          "tone": "blue"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "leader",
+          "label": "AppendEntries",
+          "tone": "blue",
+          "to": "follower-a"
+        },
+        {
+          "id": "m4",
+          "kind": "message",
+          "from": "leader",
+          "label": "AppendEntries",
+          "tone": "blue",
+          "to": "follower-b"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "follower-a",
+          "label": "Success",
+          "tone": "amber",
+          "to": "leader"
+        },
+        {
+          "id": "m6",
+          "kind": "action",
+          "from": "leader",
+          "label": "Commit current-term entry at majority",
+          "tone": "blue"
+        },
+        {
+          "id": "m7",
+          "kind": "action",
+          "from": "leader",
+          "label": "Apply committed command",
+          "tone": "blue"
+        },
+        {
+          "id": "m8",
+          "kind": "message",
+          "from": "leader",
+          "label": "Result",
+          "tone": "blue",
+          "to": "client"
+        },
+        {
+          "id": "m9",
+          "kind": "message",
+          "from": "follower-b",
+          "label": "Success",
+          "tone": "green",
+          "to": "leader"
+        },
+        {
+          "id": "m10",
+          "kind": "message",
+          "from": "leader",
+          "label": "Later AppendEntries with commit index",
+          "tone": "blue",
+          "to": "follower-b"
+        }
+      ],
+      "caption": "Three-member cluster. A leader may acknowledge a committed command after applying it."
+    },
+    {
+      "id": "follower",
+      "title": "Follower",
+      "span": 2,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Role",
+          "body": "Receives log replication and responds to elections.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Timeout",
+          "body": "May become a candidate after an election timeout.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "candidate",
+      "title": "Candidate",
+      "span": 2,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Term",
+          "body": "Starts an election in a new term.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Vote",
+          "body": "Requests votes and needs a majority.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "leader",
+      "title": "Leader",
+      "span": 2,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Role",
+          "body": "Replicates log entries and sends heartbeats.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Authority",
+          "body": "Steps down when discovering a higher term.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "election",
+      "title": "Election",
+      "span": 6,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "candidate",
+          "label": "Candidate",
+          "tone": "cyan"
+        },
+        {
+          "id": "node-b",
+          "label": "Node B",
+          "tone": "blue"
+        },
+        {
+          "id": "node-c",
+          "label": "Node C",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "action",
+          "from": "candidate",
+          "label": "Increment term; vote for self",
+          "tone": "cyan"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "candidate",
+          "label": "RequestVote",
+          "tone": "cyan",
+          "to": "node-b"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "candidate",
+          "label": "RequestVote",
+          "tone": "cyan",
+          "to": "node-c"
+        },
+        {
+          "id": "m4",
+          "kind": "message",
+          "from": "node-b",
+          "label": "Vote granted",
+          "tone": "blue",
+          "to": "candidate"
+        },
+        {
+          "id": "m5",
+          "kind": "action",
+          "from": "candidate",
+          "label": "Majority: become leader",
+          "tone": "cyan"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "candidate",
+          "label": "Heartbeat",
+          "tone": "cyan",
+          "to": "node-b"
+        },
+        {
+          "id": "m7",
+          "kind": "message",
+          "from": "candidate",
+          "label": "Heartbeat",
+          "tone": "cyan",
+          "to": "node-c"
+        }
+      ],
+      "caption": "Vote eligibility also depends on log freshness."
+    },
+    {
+      "id": "terms-and-indexes",
+      "title": "Terms and indexes",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Term",
+        "Index",
+        "Command",
+        "Status on leader"
+      ],
+      "rows": [
+        [
+          "4",
+          "11",
+          "set x=10",
+          "Committed"
+        ],
+        [
+          "4",
+          "12",
+          "set x=20",
+          "Committed"
+        ],
+        [
+          "5",
+          "13",
+          "set y=1",
+          "Committed"
+        ],
+        [
+          "5",
+          "14",
+          "set x=30",
+          "Uncommitted"
+        ],
+        [
+          "5",
+          "15",
+          "set y=2",
+          "Uncommitted"
+        ]
+      ]
+    },
+    {
+      "id": "available-voters",
+      "title": "Available voters",
+      "span": 2,
+      "tone": "green",
+      "type": "gauge",
+      "value": 3,
+      "unit": "nodes",
+      "label": "Majority available",
+      "caption": "Example five-node cluster.",
+      "data_kind": "illustrative",
+      "source": "Worked example",
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "network-partition",
+      "title": "Network partition",
+      "span": 6,
+      "tone": "blue",
+      "type": "graph",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Leader",
+            "minority"
+          ],
+          "tone": "cyan",
+          "x": 20,
+          "y": 25,
+          "w": 145,
+          "h": 55
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Follower A"
+          ],
+          "tone": "blue",
+          "x": 20,
+          "y": 145,
+          "w": 145,
+          "h": 55
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Follower B"
+          ],
+          "tone": "amber",
+          "x": 380,
+          "y": 14,
+          "w": 180,
+          "h": 45
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Follower C"
+          ],
+          "tone": "green",
+          "x": 380,
+          "y": 88,
+          "w": 180,
+          "h": 45
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Follower D"
+          ],
+          "tone": "pink",
+          "x": 380,
+          "y": 162,
+          "w": 180,
+          "h": 45
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n3",
+          "to": "n4"
+        },
+        {
+          "from": "n4",
+          "to": "n5"
+        },
+        {
+          "from": "n5",
+          "to": "n3"
+        }
+      ],
+      "caption": "A 2/3 split leaves the two-member group without quorum. The three-member group can elect a leader."
+    },
+    {
+      "id": "commit-rule",
+      "title": "Commit rule",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Current term",
+          "body": "Advance commit index based on majority replication of an entry from the current term.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Previous terms",
+          "body": "Earlier entries become committed as part of the prefix when that index advances.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "log-repair",
+      "title": "Log repair",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Conflict",
+          "body": "Follower rejects an append if previous index and term do not match.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Repair",
+          "body": "Leader retries with an earlier matching prefix; conflicting uncommitted suffixes can be replaced.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "example-replication-lag",
+      "title": "Example replication lag",
+      "span": 5,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "line",
+      "unit": "entries",
+      "caption": "Illustrative follower backlog after a short outage.",
+      "data_kind": "illustrative",
+      "source": "Synthetic sequence",
+      "series": [
+        {
+          "label": "Follower A",
+          "tone": "cyan",
+          "values": [
+            0,
+            0,
+            4,
+            9,
+            4,
+            0
+          ]
+        },
+        {
+          "label": "Follower B",
+          "tone": "amber",
+          "values": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "x_axis": "Sample",
+      "y_axis": "Unreplicated entries"
+    },
+    {
+      "id": "read-consistency",
+      "title": "Read consistency",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Leader reads",
+          "body": "A leader needs a mechanism to establish its current authority for linearizable reads.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Stale reads",
+          "body": "A follower may serve stale values if the application accepts weaker consistency.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}
