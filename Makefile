@@ -21,6 +21,7 @@ test:
 	node tests/test_semantic_layout.js
 	node tests/test_joint_layout.js
 	node tests/test_formation_layout.js
+	node tests/test_adaptive_formation.js
 
 browser-test:
 	$(PYTHON) tests/browser_smoke.py
