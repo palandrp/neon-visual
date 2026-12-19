@@ -26,6 +26,15 @@
 .ex-arrow{fill:#7891ad}
 .ex-graph .ex-asset-positioned{color:var(--ex-accent);overflow:hidden}
 .ex-graph{min-width:360px;overflow:hidden}
+/* Give icon-bearing entities a quiet surface and an explicit type hierarchy.
+   Text-only state markers keep the original high-contrast outline. */
+.ex-graph :is(.ex-node-row,.ex-node-stack)>.ex-node{
+  fill:#101b2a;fill:color-mix(in srgb,var(--ex-accent) 4%,#0c1420);
+  stroke-opacity:.42;stroke-width:1
+}
+.ex-graph :is(.ex-node-row,.ex-node-stack)>.ex-node-title{fill:var(--ex-accent)}
+.ex-graph :is(.ex-node-row,.ex-node-stack)>.ex-node-sub{fill:#b7c6da}
+.ex-graph .ex-node-row>text{text-anchor:start}
 /* Large sheets scale vector artwork with its tile, not a fixed intrinsic size. */
 @media(min-width:2560px){.ex-diagram-svg:not(.ex-diagram-dense){width:100%}}
 

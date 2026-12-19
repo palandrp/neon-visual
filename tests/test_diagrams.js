@@ -25,4 +25,23 @@ const objects=[{kind:'service'},{kind:'database'},{kind:'load-balancer'},{kind:'
 const arch={...base,type:'architecture',nodes:objects.map((object,i)=>({id:'n-'+i,lines:['Node '+i],tone:'green',object,layer:Math.floor(i/2)})),edges:[{from:'n-0',to:'n-1'},{from:'n-1',to:'n-2'},{from:'n-2',to:'n-1'},{from:'n-0',to:'n-7'},{from:'n-7',to:'n-0'}]};
 check(arch,5);assert.equal((render(arch).match(/class="ex-diagram-object"/g)||[]).length,8);
 assert.equal(render({...base,type:'unknown'}),'');assert.equal(layout({...base,type:'unknown'}),null);
+// Icon grouping must leave state nodes, box bounds and arrow endpoints intact.
+const graph={...base,type:'graph',nodes:[
+  {id:'a',x:8,y:5,w:140,h:40,lines:['Client','10.0.0.1'],tone:'blue',icon:'mock:node'},
+  {id:'b',x:210,y:5,w:170,h:96,lines:['DNS','A & AAAA'],tone:'green',icon:'mock:node'},
+  {id:'c',x:420,y:5,w:120,h:28,lines:['ACTIVE'],tone:'cyan'}
+],edges:[{from:'a',to:'b'},{from:'b',to:'c'}]};
+const places=[];
+const grouped=render(graph,{renderIcon:(id,p)=>{places.push([p.x,p.y,p.size]);return '<g/>';}});
+assert.deepEqual(places,[[13,16,18],[284,24,22]]);
+assert(grouped.includes('ex-tone-blue ex-node-row'));
+assert(grouped.includes('ex-tone-green ex-node-stack'));
+assert(grouped.includes('<text x="35" y="21.5" class="ex-node-title">Client</text>'));
+assert(grouped.includes('<text x="295" y="78.5" class="ex-node-sub">A &amp; AAAA</text>'));
+assert(grouped.includes('<text x="480" y="23" class="ex-node-title">ACTIVE</text>'));
+const fallback=render(graph);
+assert(!fallback.includes('ex-node-row')&&!fallback.includes('ex-node-stack'));
+assert(fallback.includes('<text x="78" y="21.5"'));
+const geometry=html=>html.match(/<(?:rect class="ex-node"|path d="M[^"]+" class="ex-edge")[^>]*>/g);
+assert.deepEqual(geometry(grouped),geometry(fallback));
 console.log('Diagram layout contract: PASS');
