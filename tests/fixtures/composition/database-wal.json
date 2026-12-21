@@ -1,0 +1,379 @@
+{
+  "schema_version": 1,
+  "id": "database-wal",
+  "title": "Write-ahead logging",
+  "subtitle": "How a database makes changes durable and reconstructs state after a crash.",
+  "language": "en",
+  "tags": [
+    "database",
+    "durability",
+    "wal"
+  ],
+  "sources": [
+    "PostgreSQL documentation — Write-Ahead Logging: https://www.postgresql.org/docs/16/wal-intro.html"
+  ],
+  "tiles": [
+    {
+      "id": "write-path",
+      "title": "Write path",
+      "span": 6,
+      "tone": "blue",
+      "type": "architecture",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Transaction"
+          ],
+          "tone": "cyan",
+          "layer": 0
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Buffer manager"
+          ],
+          "tone": "blue",
+          "layer": 1
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Log buffer"
+          ],
+          "tone": "amber",
+          "layer": 1
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Data pages"
+          ],
+          "tone": "green",
+          "layer": 2
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Durable WAL"
+          ],
+          "tone": "pink",
+          "layer": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n1",
+          "to": "n3"
+        },
+        {
+          "from": "n3",
+          "to": "n5"
+        },
+        {
+          "from": "n2",
+          "to": "n4"
+        }
+      ],
+      "caption": "Before a modified page reaches durable storage, the corresponding WAL must be durable."
+    },
+    {
+      "id": "commit-with-durable-log",
+      "title": "Commit with durable log",
+      "span": 8,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "cyan"
+        },
+        {
+          "id": "database",
+          "label": "Database",
+          "tone": "blue"
+        },
+        {
+          "id": "log-storage",
+          "label": "Log storage",
+          "tone": "amber"
+        },
+        {
+          "id": "data-storage",
+          "label": "Data storage",
+          "tone": "green"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "client",
+          "label": "UPDATE account",
+          "tone": "cyan",
+          "to": "database"
+        },
+        {
+          "id": "m2",
+          "kind": "action",
+          "from": "database",
+          "label": "Modify buffer; append WAL record",
+          "tone": "blue"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "client",
+          "label": "COMMIT",
+          "tone": "cyan",
+          "to": "database"
+        },
+        {
+          "id": "m4",
+          "kind": "message",
+          "from": "database",
+          "label": "Flush WAL through commit record",
+          "tone": "blue",
+          "to": "log-storage"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "log-storage",
+          "label": "Durable confirmation",
+          "tone": "amber",
+          "to": "database"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "database",
+          "label": "Commit OK",
+          "tone": "blue",
+          "to": "client"
+        },
+        {
+          "id": "m7",
+          "kind": "message",
+          "from": "database",
+          "label": "Flush dirty page later",
+          "tone": "blue",
+          "to": "data-storage"
+        }
+      ],
+      "caption": "Example synchronous commit. A committed change can be recovered even if its data page was not yet written."
+    },
+    {
+      "id": "write-ahead-invariant",
+      "title": "Write-ahead invariant",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Rule",
+          "body": "Persist log records before persisting data pages that depend on them.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Why",
+          "body": "Recovery must have the information needed to reconstruct committed changes.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "wal-is-sequential",
+      "title": "WAL is sequential",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Log writes",
+          "body": "Appending log typically favors sequential I/O.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Page writes",
+          "body": "Data pages can be written later in batches or checkpoints.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "crash-states",
+      "title": "Crash states",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "State at crash",
+        "Recovery consequence"
+      ],
+      "rows": [
+        [
+          "Neither change nor commit durable",
+          "No durable commit guarantee"
+        ],
+        [
+          "Commit durable, page dirty",
+          "Recover change from WAL"
+        ],
+        [
+          "Page already written, commit durable",
+          "Replay skips work where appropriate"
+        ],
+        [
+          "Uncommitted changes present",
+          "Recovery preserves transaction semantics"
+        ]
+      ]
+    },
+    {
+      "id": "checkpoint-cycle",
+      "title": "Checkpoint cycle",
+      "span": 5,
+      "tone": "green",
+      "type": "cycle",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Track dirty pages"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Write pages"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Record checkpoint"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Recycle eligible WAL"
+          ],
+          "tone": "green"
+        }
+      ],
+      "caption": "WAL retention also depends on replication and backup requirements.",
+      "center": "Checkpoint"
+    },
+    {
+      "id": "log-retention-reasons",
+      "title": "Log retention reasons",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Consumer",
+        "Reason"
+      ],
+      "rows": [
+        [
+          "Crash recovery",
+          "Replay from recovery point"
+        ],
+        [
+          "Replica",
+          "Catch up retained log"
+        ],
+        [
+          "Archive",
+          "Restore to a chosen point"
+        ],
+        [
+          "Backup",
+          "Recover a consistent base image"
+        ]
+      ]
+    },
+    {
+      "id": "illustrative-wal-accumulation",
+      "title": "Illustrative WAL accumulation",
+      "span": 5,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "line",
+      "unit": "MiB",
+      "caption": "Generated log vs retained log after recycling becomes possible.",
+      "data_kind": "illustrative",
+      "source": "Synthetic series",
+      "series": [
+        {
+          "label": "Generated cumulative",
+          "tone": "cyan",
+          "values": [
+            0,
+            20,
+            42,
+            66,
+            90,
+            116
+          ]
+        },
+        {
+          "label": "Retained",
+          "tone": "amber",
+          "values": [
+            0,
+            20,
+            42,
+            66,
+            38,
+            34
+          ]
+        }
+      ],
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "x_axis": "Sample",
+      "y_axis": "MiB"
+    },
+    {
+      "id": "monitor-the-log",
+      "title": "Monitor the log",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Space",
+          "body": "Alert on disk headroom and unexpected retention.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Latency",
+          "body": "Track flush latency and commit wait.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Replication",
+          "body": "Compare positions and investigate growing lag.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

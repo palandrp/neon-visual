@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "id": "histogram-quantiles",
+  "title": "Latency histograms and quantiles",
+  "subtitle": "How distributions describe request latency and why per-instance percentiles cannot be averaged.",
+  "language": "en",
+  "tags": [
+    "metrics",
+    "observability"
+  ],
+  "sources": [
+    "Prometheus documentation — Histograms and summaries: https://prometheus.io/docs/practices/histograms/"
+  ],
+  "tiles": [
+    {
+      "id": "request-latency-distribution",
+      "title": "Request latency distribution",
+      "span": 8,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "histogram",
+      "unit": "ms",
+      "caption": "Illustrative counts in five half-open bins [lower, upper). Total = 100 requests.",
+      "data_kind": "illustrative",
+      "source": "Synthetic request counts",
+      "series": [
+        {
+          "label": "Count",
+          "tone": "cyan",
+          "values": [
+            60,
+            25,
+            10,
+            4,
+            1
+          ]
+        }
+      ],
+      "bin_edges": [
+        0,
+        50,
+        100,
+        200,
+        400,
+        800
+      ]
+    },
+    {
+      "id": "cumulative-counts",
+      "title": "Cumulative counts",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Upper bound",
+        "Count < bound",
+        "Fraction"
+      ],
+      "rows": [
+        [
+          "50 ms",
+          "60",
+          "0.60"
+        ],
+        [
+          "100 ms",
+          "85",
+          "0.85"
+        ],
+        [
+          "200 ms",
+          "95",
+          "0.95"
+        ],
+        [
+          "400 ms",
+          "99",
+          "0.99"
+        ],
+        [
+          "800 ms",
+          "100",
+          "1.00"
+        ]
+      ]
+    },
+    {
+      "id": "empirical-percentile",
+      "title": "Empirical percentile",
+      "span": 4,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "rank = ceil(p × N)",
+      "variables": [
+        {
+          "symbol": "p",
+          "meaning": "Quantile fraction"
+        },
+        {
+          "symbol": "N",
+          "meaning": "Number of observations"
+        }
+      ],
+      "caption": "Nearest-rank definition for a non-empty sample, with 0 < p ≤ 1."
+    },
+    {
+      "id": "requests-below-200-ms",
+      "title": "Requests below 200 ms",
+      "span": 3,
+      "tone": "green",
+      "type": "metric",
+      "value": 95,
+      "unit": "%",
+      "label": "SLO-style good fraction",
+      "caption": "95 of 100 requests in the worked example.",
+      "data_kind": "illustrative",
+      "source": "Worked example"
+    },
+    {
+      "id": "what-a-bucket-can-tell-us",
+      "title": "What a bucket can tell us",
+      "span": 5,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "P95 example",
+          "body": "The 95th-ranked value is at least 100 ms and below 200 ms under the stated half-open bin convention.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Interpolation",
+          "body": "A histogram estimator can approximate a value within a bucket; the exact raw sample is unavailable.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Resolution",
+          "body": "Choose boundaries around latency objectives.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "different-traffic-volumes",
+      "title": "Different traffic volumes",
+      "span": 6,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "bar",
+      "unit": "requests",
+      "caption": "Illustrative counts for two instances. Pool compatible bucket counts before estimating the aggregate quantile.",
+      "data_kind": "illustrative",
+      "source": "Synthetic example",
+      "series": [
+        {
+          "label": "Fast instance",
+          "tone": "cyan",
+          "values": [
+            990,
+            10
+          ]
+        },
+        {
+          "label": "Slow instance",
+          "tone": "amber",
+          "values": [
+            0,
+            10
+          ]
+        }
+      ],
+      "labels": [
+        "<100 ms",
+        "≥100 ms"
+      ]
+    },
+    {
+      "id": "aggregation",
+      "title": "Aggregation",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Compatible buckets",
+          "body": "Add bucket counts across instances over the same interval.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Percentiles",
+          "body": "A mean of two P95 values is not the global P95.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Rate",
+          "body": "For cumulative counters, calculate changes over time while accounting for resets.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Bucket convention",
+          "body": "Prometheus classic histogram buckets count observations at or below their upper bounds; the worked example uses half-open bins.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "id": "btree-index",
+  "title": "B-tree indexes",
+  "subtitle": "Ordered keys and page traversal for equality and range lookups.",
+  "language": "en",
+  "tags": [
+    "database",
+    "indexes"
+  ],
+  "sources": [
+    "PostgreSQL documentation — Index Types: https://www.postgresql.org/docs/current/indexes-types.html"
+  ],
+  "tiles": [
+    {
+      "id": "ordered-search-tree",
+      "title": "Ordered search tree",
+      "span": 8,
+      "tone": "blue",
+      "type": "hierarchy",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "40 · 80"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "10 · 20 · 30"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "40 · 55 · 70"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "80 · 90 · 99"
+          ],
+          "tone": "green"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n1",
+          "to": "n3"
+        },
+        {
+          "from": "n1",
+          "to": "n4"
+        }
+      ],
+      "caption": "Simplified B+ tree with separator keys in the root and data entries in leaves."
+    },
+    {
+      "id": "why-pages-matter",
+      "title": "Why pages matter",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Fan-out",
+          "body": "Each internal page can reference many child pages.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Height",
+          "body": "Large fan-out keeps lookup depth small.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Locality",
+          "body": "Ordered leaf entries support range scans.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "leaf-scan",
+      "title": "Leaf scan",
+      "span": 6,
+      "tone": "blue",
+      "type": "graph",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "10  20  30"
+          ],
+          "tone": "cyan",
+          "x": 10,
+          "y": 70,
+          "w": 160,
+          "h": 60
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "40  55  70"
+          ],
+          "tone": "blue",
+          "x": 220,
+          "y": 70,
+          "w": 160,
+          "h": 60
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "80  90  99"
+          ],
+          "tone": "amber",
+          "x": 430,
+          "y": 70,
+          "w": 160,
+          "h": 60
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n2",
+          "to": "n3"
+        }
+      ],
+      "caption": "Adjacent leaves support ordered traversal without restarting from the root."
+    },
+    {
+      "id": "point-lookup",
+      "title": "Point lookup",
+      "span": 5,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "query",
+          "label": "Query",
+          "tone": "cyan"
+        },
+        {
+          "id": "root",
+          "label": "Root",
+          "tone": "blue"
+        },
+        {
+          "id": "leaf",
+          "label": "Leaf",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "query",
+          "label": "Find key 55",
+          "tone": "cyan",
+          "to": "root"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "root",
+          "label": "Follow middle child",
+          "tone": "blue",
+          "to": "leaf"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "leaf",
+          "label": "Matching index entry",
+          "tone": "amber",
+          "to": "query"
+        }
+      ],
+      "caption": "The database may then access the table unless the index covers the required columns."
+    },
+    {
+      "id": "operation-comparison",
+      "title": "Operation comparison",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Query",
+        "Benefit"
+      ],
+      "rows": [
+        [
+          "WHERE id = 55",
+          "Seek matching key"
+        ],
+        [
+          "WHERE id BETWEEN 40 AND 90",
+          "Seek then scan"
+        ],
+        [
+          "ORDER BY id",
+          "Use index order when useful"
+        ],
+        [
+          "WHERE function(id) = ...",
+          "May need a matching expression index"
+        ]
+      ]
+    },
+    {
+      "id": "idealized-fan-out",
+      "title": "Idealized fan-out",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "capacity ≈ f^h",
+      "variables": [
+        {
+          "symbol": "f",
+          "meaning": "Effective branching factor"
+        },
+        {
+          "symbol": "h",
+          "meaning": "Levels of branching"
+        }
+      ],
+      "caption": "Approximate leaf capacity of a balanced tree, ignoring page utilization and record width."
+    },
+    {
+      "id": "write-overhead",
+      "title": "Write overhead",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Insertion",
+          "body": "Maintain sorted leaf entries.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Page split",
+          "body": "Allocate and redistribute entries when a page fills.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Tradeoff",
+          "body": "Indexes consume storage and additional write work.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "composite-key",
+      "title": "Composite key",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Index (a,b)",
+          "body": "Entries are ordered primarily by a, then b.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Query design",
+          "body": "A leading-key constraint often enables a tighter scan. Actual plan depends on the database and predicates.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

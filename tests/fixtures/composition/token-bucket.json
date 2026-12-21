@@ -1,0 +1,275 @@
+{
+  "schema_version": 1,
+  "id": "token-bucket",
+  "title": "Token bucket rate limiting",
+  "subtitle": "A bounded reservoir permits bursts while enforcing a long-run average.",
+  "language": "en",
+  "tags": [
+    "rate-limiting",
+    "networking"
+  ],
+  "sources": [
+    "RFC 3290 — An Informal Management Model for Diffserv Routers, Appendix A: https://www.rfc-editor.org/rfc/rfc3290.html"
+  ],
+  "tiles": [
+    {
+      "id": "admission-path",
+      "title": "Admission path",
+      "span": 5,
+      "tone": "blue",
+      "type": "architecture",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Incoming request"
+          ],
+          "tone": "cyan",
+          "layer": 0
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Token bucket"
+          ],
+          "tone": "blue",
+          "layer": 1
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Admitted"
+          ],
+          "tone": "amber",
+          "layer": 2
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Rejected / delayed"
+          ],
+          "tone": "green",
+          "layer": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n2",
+          "to": "n3"
+        },
+        {
+          "from": "n2",
+          "to": "n4"
+        }
+      ],
+      "caption": "Admit if enough tokens exist; otherwise reject or delay according to policy."
+    },
+    {
+      "id": "refill",
+      "title": "Refill",
+      "span": 4,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "tokens = min(B, tokens + r × Δt)",
+      "variables": [
+        {
+          "symbol": "B",
+          "meaning": "Maximum burst in tokens"
+        },
+        {
+          "symbol": "r",
+          "meaning": "Refill rate in tokens/s"
+        },
+        {
+          "symbol": "Δt",
+          "meaning": "Elapsed time in seconds"
+        }
+      ],
+      "caption": "Update tokens before evaluating a request."
+    },
+    {
+      "id": "admission",
+      "title": "Admission",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "tokens ≥ cost",
+      "variables": [],
+      "caption": "On admission subtract cost; otherwise preserve the current balance."
+    },
+    {
+      "id": "bucket-fill",
+      "title": "Bucket fill",
+      "span": 3,
+      "tone": "green",
+      "type": "gauge",
+      "value": 6,
+      "unit": "tokens",
+      "label": "Available tokens",
+      "caption": "Example capacity ten tokens.",
+      "data_kind": "illustrative",
+      "source": "Worked example",
+      "min": 0,
+      "max": 10
+    },
+    {
+      "id": "burst-and-recovery",
+      "title": "Burst and recovery",
+      "span": 8,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "line",
+      "unit": "tokens",
+      "caption": "Capacity 10, refill 2 tokens/s; six requests at t=1 and six at t=2. A further request at t=2 is rejected; one request is admitted at t=3. Plot shows balances after admission.",
+      "data_kind": "illustrative",
+      "source": "Worked token sequence",
+      "series": [
+        {
+          "label": "Available",
+          "tone": "cyan",
+          "values": [
+            10,
+            4,
+            0,
+            1,
+            3,
+            5,
+            7,
+            9,
+            10
+          ]
+        }
+      ],
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "x_axis": "Elapsed s",
+      "y_axis": "Tokens",
+      "thresholds": [
+        {
+          "label": "Capacity",
+          "tone": "amber",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "example-requests",
+      "title": "Example requests",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Time",
+        "Starting after refill",
+        "Cost",
+        "Result"
+      ],
+      "rows": [
+        [
+          "1 s",
+          "10",
+          "6",
+          "6 admitted"
+        ],
+        [
+          "2 s",
+          "6",
+          "6",
+          "6 admitted"
+        ],
+        [
+          "2 s",
+          "0",
+          "1",
+          "Rejected"
+        ],
+        [
+          "3 s",
+          "2",
+          "1",
+          "Admitted"
+        ]
+      ]
+    },
+    {
+      "id": "burst-capacity",
+      "title": "Burst capacity",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Full bucket",
+          "body": "Allows up to B unit-cost requests immediately.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Idle periods",
+          "body": "Tokens accumulate only up to B.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "distributed-use",
+      "title": "Distributed use",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Consistency",
+          "body": "Local buckets allow independent bursts on each instance.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Shared state",
+          "body": "A coordinated limiter enforces a shared budget at a higher coordination cost.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Clock",
+          "body": "Use elapsed monotonic time for local refill accounting.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "policy-choices",
+      "title": "Policy choices",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Reject",
+          "body": "Return a rate-limit response.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Delay",
+          "body": "Wait for sufficient tokens with bounded queueing.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Cost",
+          "body": "Weight expensive requests more heavily.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

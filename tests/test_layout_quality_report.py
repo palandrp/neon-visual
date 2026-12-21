@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from neon_visual.schema import validate_tiles
 from layout_quality_report import cavities, compare, composition_corpus, external_documents, metrics, summarize
 
 
@@ -14,7 +15,11 @@ class LayoutQualityTests(unittest.TestCase):
     def test_composition_corpus(self):
         corpus = composition_corpus()
         expected = {'devops':16,'oauth':17,'sre':20,'tcp':19}
-        self.assertEqual(set(corpus), {name+suffix for name in expected for suffix in ('','.ru')})
+        required = {name+suffix for name in expected for suffix in ('','.ru')}
+        self.assertTrue(required.issubset(corpus), sorted(required-set(corpus)))
+        for name, raw in corpus.items():
+            with self.subTest(fixture=name):
+                validate_tiles(json.loads(raw)['tiles'])
         for name, count in expected.items():
             en, ru = (json.loads(corpus[name+suffix]) for suffix in ('','.ru'))
             self.assertEqual(len(en['tiles']),count)

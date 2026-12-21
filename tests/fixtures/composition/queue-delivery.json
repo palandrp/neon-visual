@@ -1,0 +1,465 @@
+{
+  "schema_version": 1,
+  "id": "queue-delivery",
+  "title": "Messaging delivery semantics",
+  "subtitle": "Acknowledgment boundaries, retries and idempotent consumers.",
+  "language": "en",
+  "tags": [
+    "messaging",
+    "distributed-systems"
+  ],
+  "sources": [
+    "RabbitMQ documentation — Publishers: https://www.rabbitmq.com/docs/publishers",
+    "RabbitMQ documentation — Consumer Acknowledgements and Publisher Confirms: https://www.rabbitmq.com/docs/confirms"
+  ],
+  "tiles": [
+    {
+      "id": "producer-to-consumers",
+      "title": "Producer to consumers",
+      "span": 6,
+      "tone": "blue",
+      "type": "architecture",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Producer"
+          ],
+          "tone": "cyan",
+          "layer": 0
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Exchange / router"
+          ],
+          "tone": "blue",
+          "layer": 1
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Queue A"
+          ],
+          "tone": "amber",
+          "layer": 2
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Queue B"
+          ],
+          "tone": "green",
+          "layer": 2
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Consumer A"
+          ],
+          "tone": "pink",
+          "layer": 3
+        },
+        {
+          "id": "n6",
+          "lines": [
+            "Consumer B"
+          ],
+          "tone": "neutral",
+          "layer": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n2",
+          "to": "n3"
+        },
+        {
+          "from": "n2",
+          "to": "n4"
+        },
+        {
+          "from": "n3",
+          "to": "n5"
+        },
+        {
+          "from": "n4",
+          "to": "n6"
+        }
+      ],
+      "caption": "Illustrative broker topology. Routing and queue semantics are broker-specific."
+    },
+    {
+      "id": "normal-acknowledged-delivery",
+      "title": "Normal acknowledged delivery",
+      "span": 6,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "producer",
+          "label": "Producer",
+          "tone": "cyan"
+        },
+        {
+          "id": "broker",
+          "label": "Broker",
+          "tone": "blue"
+        },
+        {
+          "id": "consumer",
+          "label": "Consumer",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "producer",
+          "label": "Publish event",
+          "tone": "cyan",
+          "to": "broker"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "broker",
+          "label": "Publisher confirmation",
+          "tone": "blue",
+          "to": "producer"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "broker",
+          "label": "Deliver event",
+          "tone": "blue",
+          "to": "consumer"
+        },
+        {
+          "id": "m4",
+          "kind": "action",
+          "from": "consumer",
+          "label": "Commit business change",
+          "tone": "amber"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "consumer",
+          "label": "Consumer acknowledgment",
+          "tone": "amber",
+          "to": "broker"
+        }
+      ],
+      "caption": "Publisher confirmation and consumer acknowledgment are independent boundaries."
+    },
+    {
+      "id": "crash-before-acknowledgment",
+      "title": "Crash before acknowledgment",
+      "span": 8,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "broker",
+          "label": "Broker",
+          "tone": "cyan"
+        },
+        {
+          "id": "consumer",
+          "label": "Consumer",
+          "tone": "blue"
+        },
+        {
+          "id": "database",
+          "label": "Database",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "broker",
+          "label": "Deliver event id=42",
+          "tone": "cyan",
+          "to": "consumer"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "consumer",
+          "label": "Commit effect for id=42",
+          "tone": "blue",
+          "to": "database"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "database",
+          "label": "Success",
+          "tone": "amber",
+          "to": "consumer"
+        },
+        {
+          "id": "m4",
+          "kind": "action",
+          "from": "consumer",
+          "label": "Crash before acknowledgment",
+          "tone": "blue"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "broker",
+          "label": "Redeliver after recovery",
+          "tone": "cyan",
+          "to": "consumer"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "consumer",
+          "label": "Check id=42",
+          "tone": "blue",
+          "to": "database"
+        },
+        {
+          "id": "m7",
+          "kind": "message",
+          "from": "database",
+          "label": "Already applied",
+          "tone": "amber",
+          "to": "consumer"
+        },
+        {
+          "id": "m8",
+          "kind": "message",
+          "from": "consumer",
+          "label": "Acknowledge",
+          "tone": "blue",
+          "to": "broker"
+        }
+      ],
+      "caption": "At-least-once delivery can repeat an event after its effect was committed."
+    },
+    {
+      "id": "delivery-guarantees",
+      "title": "Delivery guarantees",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Claim",
+        "Meaning",
+        "Risk"
+      ],
+      "rows": [
+        [
+          "At most once",
+          "Zero or one delivery",
+          "Loss possible"
+        ],
+        [
+          "At least once",
+          "One or more under assumed recovery conditions",
+          "Duplicates possible"
+        ],
+        [
+          "Exactly once effect",
+          "One committed business effect",
+          "Needs coordinated state or deduplication"
+        ]
+      ]
+    },
+    {
+      "id": "backlog-growth",
+      "title": "Backlog growth",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "ΔQ = arrivals − completions",
+      "variables": [
+        {
+          "symbol": "ΔQ",
+          "meaning": "Change in queued work"
+        }
+      ],
+      "caption": "For a time interval without expiration or other removal."
+    },
+    {
+      "id": "overload-example",
+      "title": "Overload example",
+      "span": 5,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "line",
+      "unit": "messages/s",
+      "caption": "Arrivals briefly exceed processing capacity.",
+      "data_kind": "illustrative",
+      "source": "Synthetic rates",
+      "series": [
+        {
+          "label": "Arrivals",
+          "tone": "cyan",
+          "values": [
+            80,
+            90,
+            160,
+            180,
+            90,
+            80
+          ]
+        },
+        {
+          "label": "Completions",
+          "tone": "amber",
+          "values": [
+            80,
+            90,
+            100,
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ]
+    },
+    {
+      "id": "producer-retry",
+      "title": "Producer retry",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Uncertain result",
+          "body": "A connection can fail after the broker accepted a publication.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Stable identity",
+          "body": "Keep a persistent message ID across retries.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "consumer-retry",
+      "title": "Consumer retry",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Temporary failure",
+          "body": "Retry with delay and bounded attempts.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Permanent failure",
+          "body": "Move to a dead-letter workflow or operator review.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "idempotency",
+      "title": "Idempotency",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Deduplication",
+          "body": "Record a message ID with the business effect in one atomic database transaction where possible.",
+          "tone": "cyan"
+        },
+        {
+          "label": "External effects",
+          "body": "Use an idempotency key or a separate consistency protocol if supported.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "operational-signals",
+      "title": "Operational signals",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Signal",
+        "Question"
+      ],
+      "rows": [
+        [
+          "Queue depth",
+          "Is work accumulating?"
+        ],
+        [
+          "Oldest age",
+          "Are latency expectations breached?"
+        ],
+        [
+          "Unacked count",
+          "Are consumers stalled?"
+        ],
+        [
+          "Redelivery rate",
+          "Is processing unstable?"
+        ],
+        [
+          "Dead-letter depth",
+          "Are failures being investigated?"
+        ]
+      ]
+    },
+    {
+      "id": "illustrative-backlog",
+      "title": "Illustrative backlog",
+      "span": 2,
+      "tone": "green",
+      "type": "metric",
+      "value": 800,
+      "unit": "messages",
+      "label": "Pending work",
+      "caption": "Example only.",
+      "data_kind": "illustrative",
+      "source": "Worked example"
+    },
+    {
+      "id": "ordering",
+      "title": "Ordering",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Parallel consumers",
+          "body": "Completion order can differ from delivery order.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Partition key",
+          "body": "Choose a scope where ordered processing is required.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

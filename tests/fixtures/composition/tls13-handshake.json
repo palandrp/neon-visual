@@ -1,0 +1,421 @@
+{
+  "schema_version": 1,
+  "id": "tls13-handshake",
+  "title": "TLS 1.3 handshake",
+  "subtitle": "Authenticated key agreement and encrypted application records.",
+  "language": "en",
+  "tags": [
+    "tls",
+    "cryptography",
+    "networking"
+  ],
+  "sources": [
+    "RFC 8446 — TLS 1.3: https://www.rfc-editor.org/rfc/rfc8446.html"
+  ],
+  "tiles": [
+    {
+      "id": "full-handshake-with-server-authentication",
+      "title": "Full handshake with server authentication",
+      "span": 10,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "cyan"
+        },
+        {
+          "id": "server",
+          "label": "Server",
+          "tone": "blue"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "client",
+          "label": "ClientHello",
+          "tone": "cyan",
+          "to": "server",
+          "detail": "Supported versions, key share and algorithms."
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "server",
+          "label": "ServerHello",
+          "tone": "blue",
+          "to": "client",
+          "detail": "Select parameters and server key share."
+        },
+        {
+          "id": "m3",
+          "kind": "action",
+          "from": "server",
+          "label": "Derive handshake keys",
+          "tone": "blue"
+        },
+        {
+          "id": "m4",
+          "kind": "action",
+          "from": "client",
+          "label": "Derive handshake keys",
+          "tone": "cyan"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "server",
+          "label": "EncryptedExtensions",
+          "tone": "blue",
+          "to": "client"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "server",
+          "label": "Certificate",
+          "tone": "blue",
+          "to": "client"
+        },
+        {
+          "id": "m7",
+          "kind": "message",
+          "from": "server",
+          "label": "CertificateVerify",
+          "tone": "blue",
+          "to": "client",
+          "detail": "Signature over the handshake transcript."
+        },
+        {
+          "id": "m8",
+          "kind": "message",
+          "from": "server",
+          "label": "Finished",
+          "tone": "blue",
+          "to": "client",
+          "detail": "Authenticate the transcript."
+        },
+        {
+          "id": "m9",
+          "kind": "action",
+          "from": "client",
+          "label": "Validate certificate and signature",
+          "tone": "cyan"
+        },
+        {
+          "id": "m10",
+          "kind": "message",
+          "from": "client",
+          "label": "Finished",
+          "tone": "cyan",
+          "to": "server"
+        },
+        {
+          "id": "m11",
+          "kind": "message",
+          "from": "client",
+          "label": "Application data",
+          "tone": "cyan",
+          "to": "server"
+        },
+        {
+          "id": "m12",
+          "kind": "message",
+          "from": "server",
+          "label": "Application data",
+          "tone": "blue",
+          "to": "client"
+        }
+      ],
+      "caption": "Simplified one-round-trip full handshake without PSK, client authentication or HelloRetryRequest."
+    },
+    {
+      "id": "what-tls-provides",
+      "title": "What TLS provides",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Confidentiality",
+          "body": "Encrypt application data.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Integrity",
+          "body": "Detect modification of protected records.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Authentication",
+          "body": "Validate peer identity as required by the application.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "key-derivation-dependencies",
+      "title": "Key derivation dependencies",
+      "span": 5,
+      "tone": "blue",
+      "type": "hierarchy",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Shared secret"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Handshake keys"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Master secret"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Application keys"
+          ],
+          "tone": "green"
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Resumption secret"
+          ],
+          "tone": "pink"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n1",
+          "to": "n3"
+        },
+        {
+          "from": "n3",
+          "to": "n4"
+        },
+        {
+          "from": "n3",
+          "to": "n5"
+        }
+      ],
+      "caption": "Simplified dependencies. TLS 1.3 uses HKDF with transcript hashes and labeled derivations."
+    },
+    {
+      "id": "handshake-messages",
+      "title": "Handshake messages",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Message",
+        "Role"
+      ],
+      "rows": [
+        [
+          "ClientHello",
+          "Capabilities and key shares"
+        ],
+        [
+          "ServerHello",
+          "Chosen parameters and key share"
+        ],
+        [
+          "Certificate",
+          "Identity credentials"
+        ],
+        [
+          "CertificateVerify",
+          "Proof of private-key possession"
+        ],
+        [
+          "Finished",
+          "Handshake authentication"
+        ]
+      ]
+    },
+    {
+      "id": "identity-verification",
+      "title": "Identity verification",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Trust",
+          "body": "Validate chain to a trusted anchor.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Name",
+          "body": "Check the service identity against the intended host.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Validity",
+          "body": "Enforce applicable time and certificate constraints.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "forward-secrecy",
+      "title": "Forward secrecy",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Ephemeral exchange",
+          "body": "Fresh ephemeral Diffie-Hellman keys protect past full handshakes from later signing-key compromise.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Resumption",
+          "body": "Properties depend on the selected PSK exchange mode.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "resumption-with-early-data",
+      "title": "Resumption with early data",
+      "span": 7,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Client",
+          "tone": "cyan"
+        },
+        {
+          "id": "server",
+          "label": "Server",
+          "tone": "blue"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "client",
+          "label": "ClientHello + PSK identity",
+          "tone": "cyan",
+          "to": "server"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "client",
+          "label": "Optional 0-RTT data",
+          "tone": "cyan",
+          "to": "server"
+        },
+        {
+          "id": "m3",
+          "kind": "action",
+          "from": "server",
+          "label": "Check resumption and early-data policy",
+          "tone": "blue"
+        },
+        {
+          "id": "m4",
+          "kind": "message",
+          "from": "server",
+          "label": "ServerHello",
+          "tone": "blue",
+          "to": "client"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "server",
+          "label": "EncryptedExtensions + Finished",
+          "tone": "blue",
+          "to": "client"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "client",
+          "label": "Finished",
+          "tone": "cyan",
+          "to": "server"
+        }
+      ],
+      "caption": "Early data can be replayed. Accept it only where application semantics and policy tolerate replay."
+    },
+    {
+      "id": "visible-and-protected",
+      "title": "Visible and protected",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Element",
+        "Visibility in a basic handshake"
+      ],
+      "rows": [
+        [
+          "IP and port",
+          "Visible"
+        ],
+        [
+          "ClientHello",
+          "Normally visible without ECH"
+        ],
+        [
+          "Server certificate in TLS 1.3",
+          "Encrypted after ServerHello"
+        ],
+        [
+          "Application data",
+          "Encrypted"
+        ]
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Before handshake",
+          "body": "Confirm reachability and SNI routing.",
+          "tone": "cyan"
+        },
+        {
+          "label": "During validation",
+          "body": "Inspect trust chain, name and clock.",
+          "tone": "cyan"
+        },
+        {
+          "label": "After handshake",
+          "body": "Distinguish transport success from application errors.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

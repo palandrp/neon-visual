@@ -1,0 +1,45 @@
+/* The world uses reference CSS pixels. Camera transforms do not affect layout. */
+.ex-spatial-shell{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel,#101622)}
+.ex-spatial-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px;border-bottom:1px solid var(--line)}
+.ex-spatial-tools button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;font:inherit;cursor:pointer;padding:5px 9px;min-height:32px}
+.ex-spatial-tools button:focus-visible,.ex-spatial-viewport:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+.ex-spatial-status{color:var(--muted);font-variant-numeric:tabular-nums;margin-inline-end:auto}
+.ex-spatial-viewport{position:relative;overflow:hidden;overflow:clip;width:100%;height:clamp(280px,70dvh,1200px);isolation:isolate;background-color:var(--bg,#090c14);
+  background-image:radial-gradient(circle,var(--line) 1px,transparent 1px);background-size:24px 24px;outline:none}
+.ex-spatial-background{position:absolute;inset:0;touch-action:none;cursor:grab}
+.ex-spatial-viewport.ex-spatial-dragging,.ex-spatial-viewport.ex-spatial-dragging .ex-spatial-background{cursor:grabbing}
+.ex-grid.ex-spatial-world{position:absolute;left:0;top:0;display:block;transform-origin:0 0;pointer-events:none;
+  --ex-scale:1;font-size:12.4px;line-height:1.34;overflow:visible}
+.ex-grid.ex-spatial-world>.ex-tile{position:absolute;box-sizing:border-box;max-width:none;pointer-events:auto;height:auto;align-self:start}
+.ex-grid.ex-spatial-world.ex-spatial-measuring{visibility:hidden;transform:none}
+.ex-grid.ex-spatial-world.ex-spatial-measuring>.ex-tile{position:relative;min-height:0}
+.ex-spatial-world .ex-tile{padding:9px 10px 10px}
+.ex-spatial-world .ex-tile>header{margin:0 0 8px;padding:0 0 6px}
+.ex-spatial-world .ex-tile h2{font-size:14px}
+.ex-spatial-world .ex-item strong{font-size:12.2px}
+.ex-spatial-world .ex-body{font-size:inherit}
+.ex-spatial-world .ex-list{gap:5px}
+.ex-spatial-world .ex-table{font-size:11.6px}
+.ex-spatial-world .ex-table tbody th{font-size:11.3px}
+.ex-spatial-world .ex-table th,.ex-spatial-world .ex-table td{padding:4px 5px}
+.ex-spatial-world .ex-graph{min-height:0;max-height:195px}
+.ex-spatial-world .ex-diagram-svg:not(.ex-diagram-dense),.ex-spatial-world .ex-chart-svg{width:auto}
+.ex-spatial-world .ex-layout-active.ex-layout-graphic :is(.ex-diagram-svg,.ex-graph,.ex-chart-svg:not(.ex-chart-annotated)){width:var(--ex-layout-vector-width);max-height:none}
+.ex-spatial-world .ex-layout-horizontal>:is(.ex-flow,.ex-levels) .ex-item:not(:last-child)::after{display:block}
+.ex-spatial-world .ex-flow .ex-item strong,.ex-spatial-world .ex-levels .ex-item strong{font-size:11px}
+.ex-spatial-world .ex-flow .ex-body,.ex-spatial-world .ex-levels .ex-body{font-size:11px}
+.ex-spatial-world .ex-layout-horizontal .ex-levels .ex-item{margin-block-start:0!important}
+.ex-spatial-world .ex-layout-vertical .ex-levels .ex-item{margin-block-start:0!important}
+.ex-spatial-world [data-ex-spatial-focal]{outline:1px solid var(--cyan);outline-offset:2px}
+
+.ex-spatial-world .ex-flow,.ex-spatial-world .ex-levels{display:flex}
+.ex-spatial-world .ex-layout-vertical>:is(.ex-flow,.ex-levels){display:grid;grid-template-columns:minmax(0,1fr)}
+@container (max-width:340px){
+  .ex-spatial-world .ex-flow,.ex-spatial-world .ex-levels{display:grid;grid-template-columns:1fr}
+  .ex-spatial-world .ex-layout-horizontal>:is(.ex-flow,.ex-levels){display:flex}
+}
+.ex-spatial-world .ex-layout-vertical :is(.ex-flow,.ex-levels) .ex-item:not(:last-child)::after{display:block}
+
+@media (pointer:coarse){
+  .ex-spatial-tools button{min-width:44px;min-height:44px}
+}

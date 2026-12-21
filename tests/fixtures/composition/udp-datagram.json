@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "id": "udp-datagram",
+  "title": "UDP datagrams",
+  "subtitle": "A compact transport header and the delivery guarantees left to applications.",
+  "language": "en",
+  "tags": [
+    "udp",
+    "networking"
+  ],
+  "sources": [
+    "RFC 768 — User Datagram Protocol: https://www.rfc-editor.org/rfc/rfc768.html",
+    "RFC 8200 — IPv6 specification: https://www.rfc-editor.org/rfc/rfc8200.html"
+  ],
+  "tiles": [
+    {
+      "id": "eight-byte-udp-header",
+      "title": "Eight-byte UDP header",
+      "span": 7,
+      "tone": "cyan",
+      "type": "packet-header",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "f1-1",
+            "bits": 16,
+            "label": "Source port",
+            "tone": "cyan"
+          },
+          {
+            "id": "f1-2",
+            "bits": 16,
+            "label": "Destination port",
+            "tone": "blue"
+          }
+        ],
+        [
+          {
+            "id": "f2-1",
+            "bits": 16,
+            "label": "Length",
+            "tone": "green"
+          },
+          {
+            "id": "f2-2",
+            "bits": 16,
+            "label": "Checksum",
+            "tone": "amber"
+          }
+        ]
+      ],
+      "caption": "Length includes the eight-byte UDP header and its payload."
+    },
+    {
+      "id": "the-datagram-contract",
+      "title": "The datagram contract",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Boundaries",
+          "body": "A datagram is delivered as a message rather than a byte stream.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Delivery",
+          "body": "UDP itself offers no retransmission, ordering, or congestion control.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "port-meaning",
+      "title": "Port meaning",
+      "span": 2,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Source",
+          "body": "Identifies the sending endpoint when present.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Destination",
+          "body": "Identifies the receiving endpoint.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "ipv4-payload-example",
+      "title": "IPv4 payload example",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "1500 − 20 − 8 = 1472",
+      "variables": [],
+      "caption": "Bytes available for UDP payload over a 1500-byte IP MTU without IPv4 options."
+    },
+    {
+      "id": "loss-and-reordering",
+      "title": "Loss and reordering",
+      "span": 6,
+      "tone": "blue",
+      "type": "sequence",
+      "participants": [
+        {
+          "id": "sender",
+          "label": "Sender",
+          "tone": "cyan"
+        },
+        {
+          "id": "network",
+          "label": "Network",
+          "tone": "blue"
+        },
+        {
+          "id": "receiver",
+          "label": "Receiver",
+          "tone": "amber"
+        }
+      ],
+      "messages": [
+        {
+          "id": "m1",
+          "kind": "message",
+          "from": "sender",
+          "label": "Datagram A",
+          "tone": "cyan",
+          "to": "network"
+        },
+        {
+          "id": "m2",
+          "kind": "message",
+          "from": "network",
+          "label": "A delivered",
+          "tone": "blue",
+          "to": "receiver"
+        },
+        {
+          "id": "m3",
+          "kind": "message",
+          "from": "sender",
+          "label": "Datagram B",
+          "tone": "cyan",
+          "to": "network"
+        },
+        {
+          "id": "m4",
+          "kind": "action",
+          "from": "network",
+          "label": "Drop B",
+          "tone": "blue"
+        },
+        {
+          "id": "m5",
+          "kind": "message",
+          "from": "sender",
+          "label": "Datagram C",
+          "tone": "cyan",
+          "to": "network"
+        },
+        {
+          "id": "m6",
+          "kind": "message",
+          "from": "network",
+          "label": "C delivered",
+          "tone": "blue",
+          "to": "receiver"
+        }
+      ],
+      "caption": "UDP does not retransmit B. The application chooses how to handle the missing message."
+    },
+    {
+      "id": "application-choices",
+      "title": "Application choices",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Need",
+        "Possible approach"
+      ],
+      "rows": [
+        [
+          "Low latency",
+          "Discard stale messages"
+        ],
+        [
+          "Reliable delivery",
+          "Application acknowledgments and retries"
+        ],
+        [
+          "Ordered delivery",
+          "Sequence numbers and buffering"
+        ],
+        [
+          "Congestion response",
+          "Application or transport built above UDP"
+        ]
+      ]
+    },
+    {
+      "id": "checksum",
+      "title": "Checksum",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Coverage",
+          "body": "Includes a pseudo-header, UDP header and payload.",
+          "tone": "cyan"
+        },
+        {
+          "label": "IPv4",
+          "body": "A zero checksum field can indicate no UDP checksum.",
+          "tone": "cyan"
+        },
+        {
+          "label": "IPv6",
+          "body": "Generally requires a UDP checksum, with limited exceptions.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "typical-users",
+      "title": "Typical users",
+      "span": 2,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "DNS",
+          "body": "Commonly uses UDP for queries.",
+          "tone": "cyan"
+        },
+        {
+          "label": "QUIC",
+          "body": "Builds its own reliable streams and congestion control on UDP.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

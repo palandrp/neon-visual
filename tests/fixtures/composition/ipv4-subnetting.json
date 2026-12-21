@@ -1,0 +1,422 @@
+{
+  "schema_version": 1,
+  "id": "ipv4-subnetting",
+  "title": "IPv4 subnetting",
+  "subtitle": "Prefix lengths, address blocks and longest-prefix route selection.",
+  "language": "en",
+  "tags": [
+    "ipv4",
+    "cidr",
+    "routing"
+  ],
+  "sources": [
+    "RFC 4632 — CIDR: https://www.rfc-editor.org/rfc/rfc4632.html",
+    "RFC 791 — IPv4 specification: https://www.rfc-editor.org/rfc/rfc791.html",
+    "RFC 3021 — 31-bit prefixes on point-to-point links: https://www.rfc-editor.org/rfc/rfc3021.html"
+  ],
+  "tiles": [
+    {
+      "id": "addresses-per-prefix",
+      "title": "Addresses per prefix",
+      "span": 4,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "2^(32 − p)",
+      "variables": [
+        {
+          "symbol": "p",
+          "meaning": "CIDR prefix length"
+        }
+      ],
+      "caption": "IPv4 has 32 bits. This counts addresses, including any reserved within the subnet."
+    },
+    {
+      "id": "a-documentation-24-split",
+      "title": "A documentation /24 split",
+      "span": 8,
+      "tone": "blue",
+      "type": "segmented-range",
+      "interval": "inclusive",
+      "domain": {
+        "start": 0,
+        "end": 255
+      },
+      "unit": "last octet",
+      "segments": [
+        {
+          "id": "s1",
+          "start": 0,
+          "end": 63,
+          "label": "192.0.2.0/26",
+          "tone": "cyan"
+        },
+        {
+          "id": "s2",
+          "start": 64,
+          "end": 127,
+          "label": "192.0.2.64/26",
+          "tone": "blue"
+        },
+        {
+          "id": "s3",
+          "start": 128,
+          "end": 191,
+          "label": "192.0.2.128/26",
+          "tone": "green"
+        },
+        {
+          "id": "s4",
+          "start": 192,
+          "end": 255,
+          "label": "192.0.2.192/26",
+          "tone": "amber"
+        }
+      ],
+      "caption": "Each block contains 64 addresses. Inclusive last-octet intervals."
+    },
+    {
+      "id": "cidr-quick-reference",
+      "title": "CIDR quick reference",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Prefix",
+        "Mask",
+        "Addresses"
+      ],
+      "rows": [
+        [
+          "/24",
+          "255.255.255.0",
+          "256"
+        ],
+        [
+          "/25",
+          "255.255.255.128",
+          "128"
+        ],
+        [
+          "/26",
+          "255.255.255.192",
+          "64"
+        ],
+        [
+          "/27",
+          "255.255.255.224",
+          "32"
+        ],
+        [
+          "/28",
+          "255.255.255.240",
+          "16"
+        ],
+        [
+          "/29",
+          "255.255.255.248",
+          "8"
+        ],
+        [
+          "/30",
+          "255.255.255.252",
+          "4"
+        ],
+        [
+          "/31",
+          "255.255.255.254",
+          "2"
+        ],
+        [
+          "/32",
+          "255.255.255.255",
+          "1"
+        ]
+      ]
+    },
+    {
+      "id": "ordinary-26-example",
+      "title": "Ordinary /26 example",
+      "span": 3,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Field",
+        "Value"
+      ],
+      "rows": [
+        [
+          "Prefix",
+          "192.0.2.64/26"
+        ],
+        [
+          "Network",
+          "192.0.2.64"
+        ],
+        [
+          "First host",
+          "192.0.2.65"
+        ],
+        [
+          "Last host",
+          "192.0.2.126"
+        ],
+        [
+          "Broadcast",
+          "192.0.2.127"
+        ]
+      ]
+    },
+    {
+      "id": "ipv4-base-header",
+      "title": "IPv4 base header",
+      "span": 6,
+      "tone": "cyan",
+      "type": "packet-header",
+      "row_bits": 32,
+      "rows": [
+        [
+          {
+            "id": "f1-1",
+            "bits": 4,
+            "label": "Version",
+            "tone": "cyan"
+          },
+          {
+            "id": "f1-2",
+            "bits": 4,
+            "label": "IHL",
+            "tone": "cyan"
+          },
+          {
+            "id": "f1-3",
+            "bits": 6,
+            "label": "DSCP",
+            "tone": "blue"
+          },
+          {
+            "id": "f1-4",
+            "bits": 2,
+            "label": "ECN",
+            "tone": "blue"
+          },
+          {
+            "id": "f1-5",
+            "bits": 16,
+            "label": "Total length",
+            "tone": "green"
+          }
+        ],
+        [
+          {
+            "id": "f2-1",
+            "bits": 16,
+            "label": "Identification",
+            "tone": "blue"
+          },
+          {
+            "id": "f2-2",
+            "bits": 3,
+            "label": "Flags",
+            "tone": "amber"
+          },
+          {
+            "id": "f2-3",
+            "bits": 13,
+            "label": "Fragment offset",
+            "tone": "amber"
+          }
+        ],
+        [
+          {
+            "id": "f3-1",
+            "bits": 8,
+            "label": "TTL",
+            "tone": "cyan"
+          },
+          {
+            "id": "f3-2",
+            "bits": 8,
+            "label": "Protocol",
+            "tone": "green"
+          },
+          {
+            "id": "f3-3",
+            "bits": 16,
+            "label": "Header checksum",
+            "tone": "pink"
+          }
+        ],
+        [
+          {
+            "id": "f4-1",
+            "bits": 32,
+            "label": "Source address",
+            "tone": "blue"
+          }
+        ],
+        [
+          {
+            "id": "f5-1",
+            "bits": 32,
+            "label": "Destination address",
+            "tone": "green"
+          }
+        ]
+      ],
+      "caption": "Fixed 20-byte portion of the IPv4 header, excluding options."
+    },
+    {
+      "id": "find-the-network",
+      "title": "Find the network",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "network = address AND mask",
+      "variables": [],
+      "caption": "Bitwise AND preserves the network prefix and clears host bits."
+    },
+    {
+      "id": "forwarding-table-example",
+      "title": "Forwarding table example",
+      "span": 5,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Destination",
+        "Next hop"
+      ],
+      "rows": [
+        [
+          "0.0.0.0/0",
+          "Default gateway"
+        ],
+        [
+          "192.0.2.0/24",
+          "Interface A"
+        ],
+        [
+          "192.0.2.64/26",
+          "Interface B"
+        ],
+        [
+          "192.0.2.65/32",
+          "Interface C"
+        ]
+      ]
+    },
+    {
+      "id": "longest-prefix-wins",
+      "title": "Longest prefix wins",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "192.0.2.65",
+          "body": "Matches all four routes. The /32 is most specific.",
+          "tone": "cyan"
+        },
+        {
+          "label": "192.0.2.90",
+          "body": "Matches the default, /24 and /26. Select /26.",
+          "tone": "cyan"
+        },
+        {
+          "label": "192.0.2.200",
+          "body": "Matches default and /24. Select /24.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "routing-lookup-hierarchy",
+      "title": "Routing lookup hierarchy",
+      "span": 6,
+      "tone": "blue",
+      "type": "hierarchy",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Default /0"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "192.0.2.0/24"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "192.0.2.64/26"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "192.0.2.65/32"
+          ],
+          "tone": "green"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2"
+        },
+        {
+          "from": "n2",
+          "to": "n3"
+        },
+        {
+          "from": "n3",
+          "to": "n4"
+        }
+      ],
+      "caption": "Overlapping prefixes form nested sets. Route selection is by longest matching prefix."
+    },
+    {
+      "id": "special-prefixes",
+      "title": "Special prefixes",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "/31",
+          "body": "Two-address point-to-point links normally use both addresses.",
+          "tone": "cyan"
+        },
+        {
+          "label": "/32",
+          "body": "An individual IPv4 address.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "planning-checks",
+      "title": "Planning checks",
+      "span": 3,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Alignment",
+          "body": "A /26 starts on a multiple of 64 in the last octet.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Overlap",
+          "body": "Check all intended routes, including more specific prefixes.",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "id": "feedback-control",
+  "title": "Feedback control",
+  "subtitle": "A controller uses measured error to change a system and observe the result.",
+  "language": "en",
+  "tags": [
+    "control-theory",
+    "feedback"
+  ],
+  "sources": [
+    "Åström and Murray, Feedback Systems: An Introduction for Scientists and Engineers: https://press.princeton.edu/books/hardcover/9780691193984/feedback-systems"
+  ],
+  "tiles": [
+    {
+      "id": "closed-loop-control",
+      "title": "Closed-loop control",
+      "span": 10,
+      "tone": "green",
+      "type": "loop",
+      "nodes": [
+        {
+          "id": "n1",
+          "lines": [
+            "Reference"
+          ],
+          "tone": "cyan"
+        },
+        {
+          "id": "n2",
+          "lines": [
+            "Compare"
+          ],
+          "tone": "blue"
+        },
+        {
+          "id": "n3",
+          "lines": [
+            "Controller"
+          ],
+          "tone": "amber"
+        },
+        {
+          "id": "n4",
+          "lines": [
+            "Actuator"
+          ],
+          "tone": "green"
+        },
+        {
+          "id": "n5",
+          "lines": [
+            "Plant"
+          ],
+          "tone": "pink"
+        },
+        {
+          "id": "n6",
+          "lines": [
+            "Sensor"
+          ],
+          "tone": "neutral"
+        }
+      ],
+      "caption": "The measurement is fed back to the comparison stage. The two lobes distinguish the command path and measurement feedback.",
+      "split": 3,
+      "labels": [
+        "Command path",
+        "Feedback path"
+      ]
+    },
+    {
+      "id": "error-signal",
+      "title": "Error signal",
+      "span": 3,
+      "tone": "pink",
+      "type": "formula",
+      "expression": "e(t) = r(t) − y(t)",
+      "variables": [
+        {
+          "symbol": "r(t)",
+          "meaning": "Reference or target"
+        },
+        {
+          "symbol": "y(t)",
+          "meaning": "Measured output"
+        }
+      ],
+      "caption": "In negative feedback the error is the reference minus the measured output."
+    },
+    {
+      "id": "response-to-a-step",
+      "title": "Response to a step",
+      "span": 9,
+      "tone": "green",
+      "type": "chart",
+      "chart_type": "line",
+      "unit": "normalized output",
+      "caption": "Two illustrative responses to a target of 1.0. One overshoots; one approaches from below.",
+      "data_kind": "illustrative",
+      "source": "Synthetic, not a simulation",
+      "series": [
+        {
+          "label": "Overshoot",
+          "tone": "cyan",
+          "values": [
+            0,
+            0.5,
+            1.2,
+            1.12,
+            0.96,
+            0.99,
+            1,
+            1
+          ]
+        },
+        {
+          "label": "Monotonic",
+          "tone": "amber",
+          "values": [
+            0,
+            0.25,
+            0.5,
+            0.66,
+            0.78,
+            0.87,
+            0.94,
+            0.98
+          ]
+        }
+      ],
+      "labels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      "x_axis": "Sample",
+      "y_axis": "Output",
+      "thresholds": [
+        {
+          "label": "Reference",
+          "tone": "amber",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "controller-effects",
+      "title": "Controller effects",
+      "span": 4,
+      "tone": "blue",
+      "type": "table",
+      "headers": [
+        "Action",
+        "Uses",
+        "Typical risk"
+      ],
+      "rows": [
+        [
+          "Proportional",
+          "Current error",
+          "Residual error or oscillation"
+        ],
+        [
+          "Integral",
+          "Accumulated error",
+          "Windup under saturation"
+        ],
+        [
+          "Derivative",
+          "Rate of change",
+          "Sensitivity to noise"
+        ]
+      ]
+    },
+    {
+      "id": "limits-and-stability",
+      "title": "Limits and stability",
+      "span": 4,
+      "tone": "cyan",
+      "type": "list",
+      "items": [
+        {
+          "label": "Delay",
+          "body": "Actuation and measurement delay can destabilize feedback.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Saturation",
+          "body": "An actuator has a bounded operating range.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Noise",
+          "body": "Measurements can be noisy; differentiation may amplify noise.",
+          "tone": "cyan"
+        },
+        {
+          "label": "Tuning",
+          "body": "Evaluate transient behavior and stability before changing gains.",
+          "tone": "cyan"
+        }
+      ]
+    },
+    {
+      "id": "illustrative-steady-output",
+      "title": "Illustrative steady output",
+      "span": 2,
+      "tone": "green",
+      "type": "metric",
+      "value": 0.98,
+      "unit": "",
+      "label": "Final monotonic sample",
+      "caption": "Target equals 1.0.",
+      "data_kind": "illustrative",
+      "source": "Worked example"
+    }
+  ]
+}

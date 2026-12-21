@@ -20,6 +20,10 @@ test:
 	node tests/test_sheet_layout.js
 	node tests/test_semantic_layout.js
 	node tests/test_joint_layout.js
+	node tests/test_formation_layout.js
+	node tests/test_adaptive_formation.js
+	node tests/test_camera.js
+	node tests/test_spatial_candidates.js
 
 browser-test:
 	$(PYTHON) tests/browser_smoke.py
@@ -32,6 +36,7 @@ browser-test:
 	$(PYTHON) tests/browser_sheet_layout.py
 	$(PYTHON) tests/browser_semantic_layout.py
 	$(PYTHON) tests/browser_joint_layout.py
+	$(PYTHON) tests/browser_spatial_canvas.py
 
 preview:
 	$(PYTHON) scripts/preview.py
