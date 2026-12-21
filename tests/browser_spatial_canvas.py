@@ -1,11 +1,12 @@
 """Live world geometry, camera independence, lifecycle and CSP."""
 from functools import partial
 from http.server import ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import sys
 import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -64,12 +65,19 @@ def main():
             assert not world.evaluate("e=>e.style.transform")
             # Exercise mounting another explanation and restoring the printable grid.
             page.locator('#spatial-layout').check()
+            expected = json.loads((ROOT / 'examples/sre.ru.json').read_text(encoding='utf-8'))
             page.locator('#fixture').select_option('sre.ru')
-            page.wait_for_function("document.querySelector('#title').textContent!==''&&document.querySelector('#tiles').children[0]!==originalTiles[0]&&document.querySelector('.ex-spatial-world')")
+            # The previous canvas stays mounted while the new fixture loads.
+            expect(page.locator('#title')).to_have_text(expected['title'], timeout=30000)
+            headings = page.locator('.ex-spatial-viewport #tiles.ex-spatial-world > .ex-tile > header > h2')
+            titles = [tile['title'] for tile in expected['tiles']]
+            expect(headings).to_have_text(titles, timeout=30000)
+            assert page.evaluate("originalTiles.every(tile => !tile.isConnected)")
             page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
             assert page.locator('.ex-spatial-shell').count() == 0
             page.evaluate("window.dispatchEvent(new Event('afterprint'))")
             assert page.locator('.ex-spatial-shell').count() == 1
+            expect(headings).to_have_text(titles)
             assert not errors and not page.evaluate('violations'), (errors, page.evaluate('violations'))
             browser.close()
     finally:
