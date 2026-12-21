@@ -1,5 +1,5 @@
 """NEON Visual: independent declarative tile contracts and rendering."""
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 API_VERSION = 1
 SCHEMA_VERSION = 1
 
