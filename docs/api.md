@@ -56,8 +56,9 @@ the host supplies theme tokens and the surrounding layout.
 Load `static/tile-layout.js` and `static/tile-layout.css` after the rendering
 resources. `NEONTileLayout` operates on mounted `renderTile` elements.
 
-- `measure(tile, widths)` returns geometry candidates for 1–12 positive CSS
-  pixel widths (border box). It does not change the mounted tile.
+- `measure(tile, widths, {contentAware=false}={})` returns geometry candidates for 1–12 positive CSS
+  pixel widths (border box). It does not change the mounted tile. With
+  `contentAware: true`, candidates also contain `contentSlack` in CSS px².
 - `choose(candidates)` selects a valid candidate at one width, preferring less
   internal horizontal scroll, then smaller height and bounding-box slack.
   Returns `null` when none is valid.
@@ -65,7 +66,11 @@ resources. `NEONTileLayout` operates on mounted `renderTile` elements.
   position or width. `reset(tile)` restores renderer layout.
 - `optimize(tile)` measures and applies a candidate at its current width.
 - `observe(container)` optimizes its current direct tile children and tracks
-  width changes. Returns a cleanup function; call it before replacing children.
+  width changes. Call the returned cleanup function before replacing children.
+- `contentSlack(tile)` measures unused rectangular space beside SVG graphics
+  and paired content regions, including viewBox letterboxing, and excess
+  horizontal space shared by all cells in a table column, in CSS px².
+  The estimate excludes normal reading gutters.
 
 Candidates contain `width`, `height`, `overflowX` (sum of internal scroll
 width excesses), `slack` (unused bounding-box area beside graphics and in
@@ -144,13 +149,24 @@ const stop = NEONSheetLayout.observe(container, {
 });
 ```
 
-The observer measures candidate widths near the responsive span and extends
-the search to the remaining grid widths if none permits a scroll-free layout.
-It selects width, internal layout and position together. Document spans
-and DOM order are unchanged. Visual origin order is a preference on
+The observer measures candidate widths near the responsive span and explores
+additional compact widths for tables and tiles containing SVG graphics on
+multicolumn sheets. If none permits a scroll-free layout, it extends the
+search to the remaining grid widths. Candidates with equal scroll requirements
+compete on height and unused content area. Single-column sheets prioritize
+height. The planner selects width, internal layout and position together.
+Document spans and DOM order are unchanged. Visual origin order is a preference on
 multicolumn sheets and is preserved on single-column sheets. Sheet height
 follows content.
 Cleanup and resize behavior are the same as for sheet layout.
+At viewport widths up to 1200 CSS pixels, a height-only window resize
+does not trigger a new width search. Changes to measured tile dimensions
+still trigger layout updates.
+
+To switch views, call the current observer's cleanup function before
+mounting the spatial canvas on the grid. Call the canvas controller's
+`stop()` before attaching the joint observer again. Both views reuse
+the same tile elements in document order.
 
 `NEONJointLayout.compose(items, columns, gap, context)` accepts the sheet items
 and context described above, with an additional `variants` array (0–10 per
@@ -180,8 +196,8 @@ reference geometry. The `complete` flag defaults to `true`.
 
 ## Formation geometry
 
-`static/formation-layout.js` is a standalone geometry prototype. It has no
-DOM dependencies and is not loaded by the gallery. It accepts 1–24 measured
+`static/formation-layout.js` provides the geometry for the spatial
+canvas in the gallery. It has no DOM dependencies. It accepts 1–24 measured
 rectangles in narrative order, each with positive `w` and `h` in reference
 CSS pixels, optional `kind` and optional `importance` (0–1).
 

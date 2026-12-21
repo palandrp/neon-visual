@@ -13,6 +13,25 @@ sys.path.insert(0, str(ROOT))
 from scripts.preview import PreviewHandler
 
 
+def sheet_snapshot(page):
+    grid = page.locator('#tiles.ex-sheet-active')
+    expect(grid).to_be_visible()
+    return grid.evaluate("""async grid => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const origin = grid.getBoundingClientRect();
+        return Array.from(grid.children, tile => {
+            const rect = tile.getBoundingClientRect();
+            return {
+                x: rect.left - origin.left, y: rect.top - origin.top,
+                width: rect.width, height: rect.height,
+                slack: Math.round(NEONTileLayout.contentSlack(tile)),
+                overflow: tile.scrollWidth - tile.clientWidth
+            };
+        });
+    }""")
+
+
 def main():
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(PreviewHandler, directory=ROOT))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -27,6 +46,8 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}/playground.html')
             page.wait_for_selector('#tiles>.ex-tile')
             page.evaluate("window.originalTiles=Array.from(document.querySelector('#tiles').children)")
+            page.locator('#joint-layout').check()
+            desktop_sheet = sheet_snapshot(page)
             page.locator('#spatial-layout').check()
             page.wait_for_selector('.ex-spatial-viewport .ex-spatial-world', timeout=30000)
             page.evaluate("async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}")
@@ -63,6 +84,13 @@ def main():
             assert page.locator('.ex-spatial-shell').count() == 0
             assert page.evaluate("originalTiles.every((t,i)=>document.querySelector('#tiles').children[i]===t)")
             assert not world.evaluate("e=>e.style.transform")
+            mobile_sheet = sheet_snapshot(page)
+            assert len(mobile_sheet) == len(desktop_sheet)
+            assert all(a['y'] + a['height'] <= b['y'] for a, b in zip(mobile_sheet, mobile_sheet[1:]))
+            page.set_viewport_size({'width': 1920, 'height': 1080})
+            assert sheet_snapshot(page) == desktop_sheet
+            page.set_viewport_size({'width': 390, 'height': 844})
+            assert sheet_snapshot(page) == mobile_sheet
             # Exercise mounting another explanation and restoring the printable grid.
             page.locator('#spatial-layout').check()
             expected = json.loads((ROOT / 'examples/sre.ru.json').read_text(encoding='utf-8'))
