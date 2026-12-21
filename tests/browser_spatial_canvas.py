@@ -106,6 +106,45 @@ def main():
             page.evaluate("window.dispatchEvent(new Event('afterprint'))")
             assert page.locator('.ex-spatial-shell').count() == 1
             expect(headings).to_have_text(titles)
+            page.locator('#spatial-layout').uncheck()
+            # Returning to the sheet reactivates its joint layout observer.
+            page.locator('#joint-layout').uncheck()
+            expect(page.locator('#tiles.ex-sheet-active')).to_have_count(0)
+            page.evaluate("""()=>{
+                const grid=document.querySelector('#tiles'), host=document.createElement('div');
+                host.style.position='relative';
+                host.style.height='540px';
+                host.style.setProperty('--neon-canvas-top','82px');
+                host.style.setProperty('--neon-canvas-bottom','36px');
+                grid.before(host);
+                host.append(grid);
+                window.canvas=NEONSpatialCanvas.mount(grid,{fill:true});
+            }""")
+            for height in (540, 1360):
+                frame = page.evaluate("""async height=>{
+                    const grid=document.querySelector('#tiles'), shell=grid.closest('.ex-spatial-shell');
+                    shell.parentNode.style.height=height+'px';
+                    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                    const viewport=grid.closest('.ex-spatial-viewport');
+                    const v=viewport.getBoundingClientRect(), w=grid.getBoundingClientRect();
+                    const tools=shell.querySelector('.ex-spatial-tools').getBoundingClientRect();
+                    const box=grid.parentNode.getBoundingClientRect();
+                    const anchor={clientX:box.left+39,clientY:box.top+53};
+                    viewport.dispatchEvent(new WheelEvent('wheel',{...anchor,deltaY:-80,cancelable:true}));
+                    const zoom=grid.getBoundingClientRect(), ratio=zoom.width/w.width;
+                    canvas.overview();
+                    return {height:v.height, top:w.top-v.top, gap:tools.top-w.bottom,
+                        bottom:v.bottom-tools.bottom, zoom:ratio,
+                        drift:Math.abs((anchor.clientY-w.top)*ratio-(anchor.clientY-zoom.top))};
+                }""", height)
+                assert abs(frame['height'] - height) <= 2, frame
+                assert frame['top'] >= 82 and frame['gap'] >= 0 and frame['bottom'] >= 36, frame
+                assert frame['zoom'] > 1 and frame['drift'] < 1, frame
+            page.evaluate('canvas.focusViewport()')
+            expect(viewport).to_be_focused()
+            page.evaluate('canvas.stop()')
+            assert not page.locator('.ex-spatial-shell').count()
+            expect(world.locator(':scope > .ex-tile > header > h2')).to_have_text(titles)
             assert not errors and not page.evaluate('violations'), (errors, page.evaluate('violations'))
             browser.close()
     finally:

@@ -194,6 +194,28 @@ not guarantee a global optimum.
 for scoring prevalidated partial or complete placements against the same
 reference geometry. The `complete` flag defaults to `true`.
 
+## Spatial canvas sizing
+
+`NEONSpatialCanvas.mount(grid)` uses a standalone viewport by default.
+When `NEONSpatialCanvas.supportsFill` is true, a host can opt into
+container sizing with `NEONSpatialCanvas.mount(grid, {fill: true})`.
+Give the grid's parent a nonzero size and `position: relative`. The
+surface fills that parent and the camera toolbar floats at the bottom.
+Container sizing requires CSS grid subgrid support.
+
+Keep host controls outside the grid as positioned siblings with a positive
+stacking order. Set the following inherited CSS lengths on the parent when
+controls cover the surface. Both default to zero.
+
+- `--neon-canvas-top` reserves space above the camera's fit rectangle.
+- `--neon-canvas-bottom` reserves space below the camera toolbar.
+
+Leave space for the toolbar and a nonempty fit rectangle. Resizing the
+rectangle updates overview and tile focus without changing the formation.
+Free navigation preserves the world center and zoom. Call
+`controller.focusViewport()` to restore keyboard navigation and
+`controller.stop()` to return the grid to its original position.
+
 ## Formation geometry
 
 `static/formation-layout.js` provides the geometry for the spatial

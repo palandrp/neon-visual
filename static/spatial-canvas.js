@@ -24,12 +24,12 @@ const NEONSpatialCanvas = (() => {
     return {base,variants};
   }
   function mount(grid,{referenceWidth=1888,gap=8,targetAspect=1.6,focalIndex,allowTradeoff=true,
-                        initialView=null,onRead=null,
+                        initialView=null,onRead=null,fill=false,
                         onError=error=>console.warn('Spatial layout unavailable.',error)}={}) {
     if(!grid?.isConnected||!grid.matches('.ex-grid')||mounts.has(grid)||
        grid.classList.contains('ex-sheet-active'))throw new TypeError('A mounted, unmanaged visual grid is required');
     const tiles=Array.from(grid.children);
-    if(!tiles.length||tiles.length>24||tiles.some(t=>!t.matches('.ex-tile'))||
+    if(typeof fill!=='boolean'||!tiles.length||tiles.length>24||tiles.some(t=>!t.matches('.ex-tile'))||
        !Number.isInteger(referenceWidth)||referenceWidth<640||referenceWidth>3840||
        !Number.isFinite(gap)||gap<0||gap>64||typeof onError!=='function'||
        !Number.isFinite(targetAspect)||targetAspect<.5||targetAspect>3||typeof allowTradeoff!=='boolean'||
@@ -39,6 +39,9 @@ const NEONSpatialCanvas = (() => {
     const element=(tag,cls)=>{const el=doc.createElement(tag);el.className=cls;return el;};
     const shell=element('div','ex-spatial-shell'),tools=element('div','ex-spatial-tools');
     const viewport=element('div','ex-spatial-viewport'),background=element('div','ex-spatial-background');
+    // The camera fits the unobstructed area. Its world can pan behind overlays.
+    const frameBox=fill?element('div','ex-spatial-frame'):viewport;
+    if(fill)shell.classList.add('ex-spatial-fill');
     viewport.tabIndex=0;viewport.setAttribute('role','region');
     viewport.setAttribute('aria-label','Spatial explanation. Arrow keys pan, plus and minus zoom, Home fits and Enter focuses.');
     background.setAttribute('aria-hidden','true');
@@ -61,7 +64,7 @@ const NEONSpatialCanvas = (() => {
       status.textContent=`${Math.round(camera.scale*100)}%`;
     }
     function viewportSize() {
-      return {width:Math.max(1,viewport.clientWidth),height:Math.max(1,viewport.clientHeight)};
+      return {width:Math.max(1,frameBox.clientWidth),height:Math.max(1,frameBox.clientHeight)};
     }
     function fitCurrent() {
       if(!plan||!camera)return;
@@ -163,7 +166,7 @@ const NEONSpatialCanvas = (() => {
       if(size.width===camera.width&&size.height===camera.height)return;
       camera=NEONCamera.resize(camera,size.width,size.height);fitCurrent();
     }
-    function local(e){const r=viewport.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+    function local(e){const r=frameBox.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
     function onWheel(e) {
       if(!camera||(!e.ctrlKey&&!e.altKey&&e.target.closest('.ex-tile')))return;
       e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?camera.height:1);
@@ -190,7 +193,7 @@ const NEONSpatialCanvas = (() => {
     function focused(e){
       const tile=e.target.closest('.ex-tile'),index=tiles.indexOf(tile);
       if(index<0||!camera||!plan||grid.classList.contains('ex-spatial-measuring'))return;
-      const r=e.target.getBoundingClientRect(),v=viewport.getBoundingClientRect();
+      const r=e.target.getBoundingClientRect(),v=frameBox.getBoundingClientRect();
       if(r.left<v.left||r.top<v.top||r.right>v.right||r.bottom>v.bottom)focusTile(index);
     }
     const observer=new view.ResizeObserver(resized);
@@ -206,8 +209,8 @@ const NEONSpatialCanvas = (() => {
       grid.classList.remove('ex-spatial-world','ex-spatial-measuring');restoreStyle(grid,oldGridStyle);
       for(let i=0;i<tiles.length;i++){NEONTileLayout.reset(tiles[i]);restoreStyle(tiles[i],oldStyles[i]);
         if(oldFocal[i]===null)tiles[i].removeAttribute('data-ex-spatial-focal');else tiles[i].setAttribute('data-ex-spatial-focal',oldFocal[i]);}
-      if(grid.parentNode===viewport){
-        if(shell.parentNode===parent)parent.insertBefore(grid,shell);else viewport.removeChild(grid);
+      if(grid.parentNode===frameBox){
+        if(shell.parentNode===parent)parent.insertBefore(grid,shell);else frameBox.removeChild(grid);
       }
       shell.remove();mounts.delete(grid);
     }
@@ -216,17 +219,24 @@ const NEONSpatialCanvas = (() => {
     if(onRead)button('Read as sheet','Read this cloud as a sheet',()=>{
       if(!stopped)onRead(readingIndex());
     });
-    shell.append(tools,viewport);viewport.append(background);parent.insertBefore(shell,grid);viewport.append(grid);
+    shell.append(tools,viewport);viewport.append(background);
+    if(fill)viewport.append(frameBox);
+    parent.insertBefore(shell,grid);frameBox.append(grid);
     grid.classList.add('ex-spatial-world');mounts.set(grid,stop);
     viewport.addEventListener('wheel',onWheel,{passive:false});viewport.addEventListener('keydown',key);
     viewport.addEventListener('pointerdown',down);viewport.addEventListener('pointermove',move);
     for(const name of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(name,up);
     grid.addEventListener('toggle',refresh,true);grid.addEventListener('dblclick',doubleClick);
     grid.addEventListener('focusin',focused);
-    doc.fonts?.addEventListener('loadingdone',refresh);observer.observe(viewport);
+    doc.fonts?.addEventListener('loadingdone',refresh);observer.observe(frameBox);
     try{layout();restoreView(initialView);}catch(error){stop();throw error;}
-    return Object.freeze({stop,overview,focusTile,zoom,pan,refresh,getView,
+    function focusViewport(){
+      if(stopped)return;
+      viewport.focus({preventScroll:true});
+      shell.scrollIntoView({block:'nearest'});
+    }
+    return Object.freeze({stop,overview,focusTile,zoom,pan,refresh,getView,focusViewport,
       getCamera:()=>camera,getPlan:()=>JSON.parse(JSON.stringify(plan))});
   }
-  return Object.freeze({mount,selectCandidates});
+  return Object.freeze({mount,selectCandidates,supportsFill:typeof CSS!=='undefined'&&CSS.supports('grid-template-rows','subgrid')});
 })();
