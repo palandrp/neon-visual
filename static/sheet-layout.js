@@ -53,20 +53,25 @@ const NEONSheetLayout = (() => {
 
   function measureChoices(tile,span,widths) {
     const columns=widths.length, minSpan=Math.min(2,columns);
-    const options=[...new Set([span,span-1,span+1,Math.floor(span*.6),Math.ceil(span*1.6)]
+    const density=columns>1 && (tile.matches('.ex-type-table') ||
+      tile.querySelector('.ex-diagram-scroll svg,.ex-graph-scroll svg,.ex-chart-scroll svg'));
+    const widthsToTry=density ? widths.map((_,i)=>i+1) :
+      [span,span-1,span+1,Math.floor(span*.6),Math.ceil(span*1.6)];
+    const options=[...new Set(widthsToTry
       .map(n=>Math.max(minSpan,Math.min(columns,n))).concat(span))]
       .filter(n=>n===span || widths[n-1]>=250);
     function measure(spans) {
-      const measured=NEONTileLayout.measure(tile,spans.map(n=>widths[n-1]));
+      const measured=NEONTileLayout.measure(tile,spans.map(n=>widths[n-1]),{contentAware:columns>1});
       return spans.flatMap(n=>{
         const valid=measured.filter(c=>c.width===widths[n-1]&&c.valid);
         const local=NEONTileLayout.choose(valid);
         if(!local) return [];
-        // Compactness only distinguishes layouts with equal scroll requirements.
-        const compact=valid.filter(c=>c.overflowX===local.overflowX).reduce((best,c)=>
-          c.height<best.height?c:best,local);
+        // At equal overflow, retain a density-oriented layout as well as
+        // the height-oriented reference. The one-column path stays unchanged.
+        const compact=columns===1?local:valid.filter(c=>c.overflowX===local.overflowX).reduce((best,c)=>
+          c.height+2*c.contentSlack/c.width<best.height+2*best.contentSlack/best.width?c:best,local);
         return [...new Set([local,compact])].map(candidate=>({span:n,height:candidate.height+1,
-          overflowX:candidate.overflowX,slack:candidate.slack,layout:candidate}));
+          overflowX:candidate.overflowX,slack:columns===1?candidate.slack:candidate.contentSlack,layout:candidate}));
       });
     }
     const choices=measure(options);
@@ -76,8 +81,20 @@ const NEONSheetLayout = (() => {
       if(remaining.length) choices.push(...measure(remaining));
     }
     const reference=choices.reduce((best,c)=>!best || Math.abs(c.span-span)<Math.abs(best.span-span)?c:best,null);
-    const variants=choices.filter(c=>c!==reference).sort((a,b)=>
-      a.overflowX-b.overflowX || Math.abs(a.span-span)-Math.abs(b.span-span) || a.height-b.height).slice(0,10);
+    const rank=(a,b)=>a.overflowX-b.overflowX ||
+      (density ? (a.height*widths[a.span-1]+2*a.slack)-(b.height*widths[b.span-1]+2*b.slack) :
+        Math.abs(a.span-span)-Math.abs(b.span-span)) || a.height-b.height;
+    const ranked=choices.filter(c=>c!==reference).sort(rank);
+    // Preserve distinct widths before retaining extra layouts at a width.
+    // All minimum-overflow widths compete before scrolling alternatives.
+    const minimum=Math.min(...choices.map(c=>c.overflowX));
+    const variants=[], seen=new Set();
+    for(const c of ranked.filter(c=>c.overflowX===minimum)) {
+      if(seen.has(c.span))continue;
+      seen.add(c.span);variants.push(c);
+    }
+    for(const c of ranked)if(!variants.includes(c))variants.push(c);
+    variants.length=Math.min(10,variants.length);
     return {reference,variants};
   }
 
@@ -93,6 +110,7 @@ const NEONSheetLayout = (() => {
       throw new TypeError('Expected direct visual tile children');
     }
     const view=root.ownerDocument.defaultView;
+    let viewportWidth=view.innerWidth;
     let frame=null, stopped=false, dirty=true, grid=null, signature='';
     const size=()=>root.clientWidth;
     let lastWidth=-1;
@@ -191,10 +209,17 @@ const NEONSheetLayout = (() => {
     }
     function schedule() { if (!stopped && frame===null) frame=view.requestAnimationFrame(run); }
     function refresh() { dirty=true; schedule(); }
+    function viewportResized() {
+      const width=view.innerWidth, widthChanged=width!==viewportWidth;
+      viewportWidth=width;
+      // Narrow layouts depend on width, not browser chrome height.
+      // ResizeObserver still handles actual changes to the measured content.
+      if (widthChanged || width>1200) refresh();
+    }
     const observer=new view.ResizeObserver(schedule);
     function stop() {
       if (stopped) return;
-      stopped=true; observer.disconnect(); view.removeEventListener('resize',refresh);
+      stopped=true; observer.disconnect(); view.removeEventListener('resize',viewportResized);
       root.ownerDocument.fonts?.removeEventListener('loadingdone',refresh);
       root.removeEventListener('toggle',schedule,true);
       if (frame!==null) view.cancelAnimationFrame(frame);
@@ -205,7 +230,7 @@ const NEONSheetLayout = (() => {
     mounts.set(root,stop);
     observer.observe(root);
     for (const tile of children) observer.observe(tile);
-    view.addEventListener('resize',refresh);
+    view.addEventListener('resize',viewportResized);
     root.ownerDocument.fonts?.addEventListener('loadingdone',refresh);
     root.ownerDocument.fonts?.ready.then(()=>{if (!stopped) refresh();});
     root.addEventListener('toggle',schedule,true);

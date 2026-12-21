@@ -24,7 +24,24 @@ function graphHTML(tile, exIcon) {
     const path=reverse?`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`:`M${x1} ${y1} L${x2} ${y2}`;
     return `<path d="${path}" class="ex-edge" marker-end="url(#${exAttr(marker)})"/>`;
   }).join('');
-  const shapes=tile.nodes.map(n=>`<g class="ex-tone-${exTone(n.tone)}"><rect class="ex-node" x="${Number(n.x)}" y="${Number(n.y)}" width="${Number(n.w)}" height="${Number(n.h)}" rx="7"/>${exIcon(n.icon,{x:n.x+5,y:n.y+n.h/2-9,size:18})}${n.lines.map((line,i)=>`<text x="${n.x+n.w/2+(n.icon?11:0)}" y="${n.y+n.h/2+(i-(n.lines.length-1)/2)*15+4}" class="${i===0?'ex-node-title':'ex-node-sub'}">${exEsc(line)}</text>`).join('')}</g>`).join('');
+  const shapes=tile.nodes.map(n=>{
+    // Keep the authored rectangle and edge anchors. A tall node has room
+    // for a centered icon above its text, with the whole group centered.
+    const lineStep=15, cx=n.x+n.w/2, cy=n.y+n.h/2;
+    const stack=n.h>=n.lines.length*lineStep+42;
+    const blockHeight=22+6+n.lines.length*lineStep;
+    const icon=n.icon ? exIcon(n.icon,stack
+      ? {x:cx-11,y:cy-blockHeight/2,size:22}
+      : {x:n.x+5,y:cy-9,size:18}) : '';
+    const layout=icon ? (stack?' ex-node-stack':' ex-node-row') : '';
+    const textX=icon&&!stack ? n.x+27 : cx;
+    const textY=cy+(icon&&stack?14:0);
+    const labels=n.lines.map((line,i)=>{
+      const y=textY+(i-(n.lines.length-1)/2)*lineStep+4;
+      return `<text x="${textX}" y="${y}" class="${i===0?'ex-node-title':'ex-node-sub'}">${exEsc(line)}</text>`;
+    }).join('');
+    return `<g class="ex-tone-${exTone(n.tone)}${layout}"><rect class="ex-node" x="${Number(n.x)}" y="${Number(n.y)}" width="${Number(n.w)}" height="${Number(n.h)}" rx="7"/>${icon}${labels}</g>`;
+  }).join('');
   const description=tile.edges.map(e=>`${nodes.get(e.from).lines.join(' ')} → ${nodes.get(e.to).lines.join(' ')}`).join('; ');
   return `<div class="ex-graph-scroll" tabindex="0" role="region" aria-label="${exAttr(tile.title)}"><svg class="ex-graph" viewBox="0 0 600 220" role="img" aria-label="${exAttr(tile.title)}"><desc>${exEsc(description)}</desc><defs><marker id="${exAttr(marker)}" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 Z" class="ex-arrow"/></marker></defs>${edges}${shapes}</svg></div>${tile.caption?`<p class="ex-caption">${exEsc(tile.caption)}</p>`:''}`;
 }

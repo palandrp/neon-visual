@@ -5,13 +5,27 @@ let stopLayout = null;
 function updateLayout() {
   stopLayout?.();
   stopLayout = null;
-  const joint = document.querySelector('#joint-layout').checked;
+  const spatial = document.querySelector('#spatial-layout');
+  const jointBox = document.querySelector('#joint-layout');
+  const joint = jointBox.checked;
   const semantic = document.querySelector('#semantic-layout');
   const sheet = document.querySelector('#adaptive-sheet');
   const adaptive = document.querySelector('#adaptive-layout');
-  semantic.disabled = joint;
-  sheet.disabled = joint || semantic.checked;
-  adaptive.disabled = joint || semantic.checked || sheet.checked;
+  jointBox.disabled=spatial.checked;
+  semantic.disabled = spatial.checked || joint;
+  sheet.disabled = spatial.checked || joint || semantic.checked;
+  adaptive.disabled = spatial.checked || joint || semantic.checked || sheet.checked;
+  if (spatial.checked) {
+    try {
+      const canvas=NEONSpatialCanvas.mount(document.querySelector('#tiles'),{
+        onError(error){spatial.checked=false;updateLayout();console.warn('Spatial canvas unavailable.',error);}
+      });
+      stopLayout=canvas.stop;
+      return;
+    } catch(error) {
+      spatial.checked=false;updateLayout();console.warn('Spatial canvas unavailable.',error);return;
+    }
+  }
   if (joint) {
     stopLayout = NEONSheetLayout.observe(document.querySelector('#tiles'), {jointPlanner:NEONJointLayout.compose});
   } else if (semantic.checked) {
@@ -48,4 +62,7 @@ document.querySelector('#adaptive-layout').addEventListener('change',updateLayou
 document.querySelector('#adaptive-sheet').addEventListener('change',updateLayout);
 document.querySelector('#semantic-layout').addEventListener('change',updateLayout);
 document.querySelector('#joint-layout').addEventListener('change',updateLayout);
+document.querySelector('#spatial-layout').addEventListener('change',updateLayout);
+window.addEventListener('beforeprint',()=>{stopLayout?.();stopLayout=null;});
+window.addEventListener('afterprint',updateLayout);
 preview();

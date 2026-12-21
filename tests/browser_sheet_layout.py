@@ -116,6 +116,32 @@ def check_live_geometry(page):
         page.set_viewport_size({'width':width,'height':height})
         settle(page)
         assert len(bounds(page)['tiles'])==24
+    # Mobile browser chrome changes height, not the widths of the sheet tracks.
+    page.set_viewport_size({'width':392,'height':785})
+    settle(page)
+    page.evaluate('window.scrollTo(0,500)')
+    settle(page)
+    original = bounds(page)
+    scroll_y = page.evaluate('window.scrollY')
+    assert scroll_y > 0
+    page.evaluate('''()=>{
+      window.gridMutations=0;
+      window.gridMutationWatch=new MutationObserver(records=>gridMutations+=records.length);
+      gridMutationWatch.observe(document.querySelector('#tiles'),
+        {attributes:true,attributeFilter:['class','style']});
+    }''')
+    for height in (841,785,841,785):
+        page.set_viewport_size({'width':392,'height':height})
+        settle(page)
+        assert page.evaluate('gridMutations')==0
+        assert bounds(page)==original
+        assert abs(page.evaluate('window.scrollY')-scroll_y)<=1
+    page.set_viewport_size({'width':420,'height':785})
+    settle(page)
+    assert page.evaluate('gridMutations')>0
+    bounds(page)
+    page.evaluate('gridMutationWatch.disconnect()')
+    print('Mobile height-only resize: PASS (stable grid and scroll position, width change still reflows)')
     page.evaluate('stopSheet()')
     settle(page)
     assert page.locator('.ex-sheet-active,.ex-sheet-tile,.ex-layout-active').count()==0

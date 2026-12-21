@@ -137,7 +137,56 @@ const NEONTileLayout = (() => {
     }
   }
 
-  function geometry(tile,variant,width) {
+  // Count only spare width shared by a whole column, not the short last
+  // line of a paragraph or a single short cell. Keep a normal reading gutter.
+  function tableSlack(tile) {
+    if (!tile.matches('.ex-type-table')) return 0;
+    const table=tile.querySelector('.ex-table');
+    if (!table || !table.rows.length) return 0;
+    const rows=Array.from(table.rows), count=rows[0].cells.length;
+    if (!count || rows.some(row=>row.cells.length!==count ||
+        Array.from(row.cells).some(cell=>cell.colSpan!==1 || cell.rowSpan!==1))) return 0;
+    const view=tile.ownerDocument.defaultView, range=tile.ownerDocument.createRange();
+    let total=0;
+    for(let i=0;i<count;i++) {
+      let spare=Infinity, height=0;
+      for(const row of rows) {
+        const cell=row.cells[i], rect=cell.getBoundingClientRect(), style=view.getComputedStyle(cell);
+        const width=Math.max(0,rect.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+        range.selectNodeContents(cell);
+        const content=range.getBoundingClientRect();
+        const allowance=Math.max(2*parseFloat(style.fontSize),.15*width);
+        spare=Math.min(spare,Math.max(0,width-content.width-allowance));
+        height+=rect.height;
+      }
+      if(Number.isFinite(spare)) total+=spare*height;
+    }
+    return total;
+  }
+
+  // Measure unused rectangular regions, including SVG viewBox letterboxing.
+  // This is not a count of painted pixels or whitespace within a diagram.
+  function contentSlack(tile) {
+    const primary=tile.querySelector('.ex-layout-primary');
+    const secondary=tile.querySelector('.ex-layout-secondary');
+    const paired=primary && secondary ? Math.max(primary.offsetHeight,secondary.offsetHeight)*
+      (primary.offsetWidth+secondary.offsetWidth)-primary.offsetHeight*primary.offsetWidth-
+      secondary.offsetHeight*secondary.offsetWidth : 0;
+    const graphics=Array.from(tile.querySelectorAll('.ex-diagram-scroll,.ex-graph-scroll,.ex-chart-scroll'));
+    const unused=graphics.reduce((sum,region)=>{
+      const svg=direct(region,'svg')[0];
+      if(!svg)return sum;
+      const box=svg.viewBox.baseVal, matrix=svg.getScreenCTM();
+      const w=Math.min(region.clientWidth,svg.clientWidth,
+        box.width && matrix ? box.width*Math.hypot(matrix.a,matrix.b) : Infinity);
+      const h=Math.min(region.clientHeight,svg.clientHeight,
+        box.height && matrix ? box.height*Math.hypot(matrix.c,matrix.d) : Infinity);
+      return sum+Math.max(0,region.clientWidth*region.clientHeight-w*h);
+    },0);
+    return Math.min(tile.offsetWidth*tile.offsetHeight,Math.max(0,paired)+unused+tableSlack(tile));
+  }
+
+  function geometry(tile,variant,width,contentAware) {
     const scrolls=Array.from(tile.querySelectorAll('.ex-diagram-scroll,.ex-graph-scroll,.ex-chart-scroll,.ex-table-scroll'));
     const overflowX=scrolls.reduce((total,el)=>total+Math.max(0,el.scrollWidth-el.clientWidth),0);
     const primary=tile.querySelector('.ex-layout-primary');
@@ -156,10 +205,10 @@ const NEONTileLayout = (() => {
       Array.from(flow.children).some(el=>el.offsetWidth<96);
     const valid=tile.scrollWidth<=tile.clientWidth+1 && !narrowFlow &&
       (!secondary || secondary.clientWidth>=160);
-    return Object.freeze({...variant,width,height:tile.offsetHeight,overflowX,slack,valid:Boolean(valid)});
+    return Object.freeze({...variant,width,height:tile.offsetHeight,overflowX,slack,...(contentAware?{contentSlack:contentSlack(tile)}:{}),valid:Boolean(valid)});
   }
 
-  function measure(tile,widths) {
+  function measure(tile,widths,{contentAware=false}={}) {
     if (!tile?.isConnected || !tile.matches('.ex-tile') || !tile.getClientRects().length) throw new TypeError('A mounted tile is required');
     if (!Array.isArray(widths) || !widths.length || widths.length>12 ||
         widths.some(w=>!Number.isFinite(w)||w<1)) throw new TypeError('Provide 1–12 positive CSS widths');
@@ -175,7 +224,7 @@ const NEONTileLayout = (() => {
         const options=variants(clone,width);
         for (const variant of options) {
           apply(clone,variant);
-          result.push(geometry(clone,variant,width));
+          result.push(geometry(clone,variant,width,contentAware));
         }
         reset(clone);
       }
@@ -207,6 +256,7 @@ const NEONTileLayout = (() => {
     // The host owns insertion/removal of tiles. Observe their assigned widths,
     // not heights produced by our own layout changes.
     const view=root.ownerDocument.defaultView;
+    let viewportWidth=view.innerWidth;
     const children=tiles(root), widths=new Map();
     let frame=null, stopped=false, force=true;
     function run() {
@@ -223,16 +273,23 @@ const NEONTileLayout = (() => {
     }
     function schedule() { if (!stopped && frame===null) frame=view.requestAnimationFrame(run); }
     function refresh() { force=true; schedule(); }
+    function viewportResized() {
+      const width=view.innerWidth, widthChanged=width!==viewportWidth;
+      viewportWidth=width;
+      // Narrow layouts depend on width, not browser chrome height.
+      // ResizeObserver still handles actual changes to the measured content.
+      if (widthChanged || width>1200) refresh();
+    }
     const observer=new view.ResizeObserver(schedule);
     for (const tile of children) observer.observe(tile);
-    view.addEventListener('resize',refresh);
+    view.addEventListener('resize',viewportResized);
     root.ownerDocument.fonts?.ready.then(refresh);
     run();
     return () => {
-      stopped=true; observer.disconnect(); view.removeEventListener('resize',refresh);
+      stopped=true; observer.disconnect(); view.removeEventListener('resize',viewportResized);
       if (frame!==null) view.cancelAnimationFrame(frame);
       for (const tile of children) reset(tile);
     };
   }
-  return Object.freeze({measure,choose,apply,reset,optimize,observe});
+  return Object.freeze({measure,choose,apply,reset,optimize,observe,contentSlack});
 })();

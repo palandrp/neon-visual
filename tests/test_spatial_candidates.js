@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=name=>fs.readFileSync('static/'+name+'.js','utf8');
+const ctx=vm.createContext({});
+vm.runInContext(source('tile-layout')+'\n'+source('spatial-canvas')+'\nthis.select=NEONSpatialCanvas.selectCandidates;',ctx);
+const candidate=(width,height,overflowX=0,valid=true)=>({width,height,overflowX,valid,slack:0});
+const best=ctx.select([candidate(500,150),candidate(500,120),candidate(450,160),candidate(550,90,10),candidate(700,80,0,false)],500);
+assert.equal(best.base.height,120);
+assert.equal(best.variants.length,1);
+assert.equal(best.variants[0].width,450);
+assert.equal(ctx.select([candidate(500,100,2),candidate(600,150)],500).base.width,600);
+assert.equal(ctx.select([candidate(500,100,0,false)],500),null);
+console.log('Spatial candidate selection: PASS');

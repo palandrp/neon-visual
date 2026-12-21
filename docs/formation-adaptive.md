@@ -90,7 +90,48 @@ the fixed and adaptive plans, all available variants, measurements and
 separate planner timings. The Python report cross-checks closed cavities.
 The adaptive timing excludes candidate measurement and the fixed planner.
 
-For a future renderer, keep the selected candidate's layout token with its
-measured width. Apply it only in the matching theme and measurement context;
-remeasure after changes to fonts or content. The current prototype does not
-apply the selected geometry to the gallery or implement the spatial canvas.
+## Spatial canvas
+
+The fixture gallery offers a Spatial canvas option. It measures the tile
+candidates in world coordinates, applies the selected layout tokens and
+packs the live tile elements. It retains the fixed formation if the selected
+geometry does not match the live content. Existing scrollable primitives
+retain their scroll regions.
+
+Consumers can mount the canvas on an unmanaged, connected `.ex-grid`
+by loading the standard renderer and layout assets plus
+`formation-layout.js`, `camera.js`, `spatial-canvas.js` and
+`spatial-canvas.css`:
+
+```js
+const canvas = NEONSpatialCanvas.mount(grid);
+canvas.overview();               // fit the entire formation
+canvas.focusTile();              // fit the central tile
+canvas.focusTile(2);             // fit a specific tile by document index
+canvas.zoom(1.25);               // zoom about the viewport center
+canvas.pan(100, 0);              // move the world right by CSS screen pixels
+canvas.refresh();                // remeasure after content changes
+canvas.stop();                   // restore the original grid and nodes
+```
+
+The canvas uses the default reference width of 1888 CSS pixels and accepts
+`referenceWidth`, `gap`, `targetAspect`, `focalIndex`, `allowTradeoff` and
+`onError` options. Bounded geometry tradeoffs are enabled by default;
+set `allowTradeoff: false` for strict acceptance. Mount only after the
+consumer has stopped other layout observers. Remount after changing the tile
+set. `getPlan()` returns a snapshot of world rectangles; `getCamera()` returns
+the immutable camera state. Use `getView()` to capture the fit mode, tile
+index and free camera position. Pass that snapshot as `initialView` when
+remounting the same revision. The optional `onRead(index)` handler adds
+a **Read as sheet** action for this formation. It receives the focused tile
+index, the tile under the camera center in free mode, or `null` for the
+overview or empty space. The consumer owns the reading view and its lifetime.
+
+Resizing the viewport does not repack the world.
+Font loading and detail expansion request a new measurement.
+
+Drag the empty canvas or use the middle mouse button to pan; scroll over the
+background (or hold Ctrl/Alt over a tile) to zoom. Double-click a tile heading
+to focus it. The camera toolbar and keyboard controls provide the same
+operations without modifying the source document. Normal tile scroll regions
+and native interactive elements remain usable.
