@@ -216,6 +216,10 @@ Free navigation preserves the world center and zoom. Call
 `controller.focusViewport()` to restore keyboard navigation and
 `controller.stop()` to return the grid to its original position.
 
+Scrolling over a tile pans the canvas vertically at the current zoom.
+Scrolling over the background zooms around the pointer. Hold Ctrl or Alt
+to zoom over a tile as well.
+
 ## Formation geometry
 
 `static/formation-layout.js` provides the geometry for the spatial

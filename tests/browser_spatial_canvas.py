@@ -140,6 +140,28 @@ def main():
                 assert abs(frame['height'] - height) <= 2, frame
                 assert frame['top'] >= 82 and frame['gap'] >= 0 and frame['bottom'] >= 36, frame
                 assert frame['zoom'] > 1 and frame['drift'] < 1, frame
+            # Wheel events on a tile's descendants move the whole canvas in screen pixels.
+            wheel = page.evaluate("""()=>{
+                const heading=document.querySelector('#tiles > .ex-tile h2');
+                const send=options=>heading.dispatchEvent(new WheelEvent('wheel',{
+                    bubbles:true,cancelable:true,...options
+                }));
+                const start=canvas.getCamera(), scroll=window.scrollY;
+                const down=send({deltaY:48}), moved=canvas.getCamera();
+                const up=send({deltaY:-3,deltaMode:WheelEvent.DOM_DELTA_LINE});
+                const restored=canvas.getCamera();
+                const horizontal=send({deltaX:20});
+                send({deltaY:-60,ctrlKey:true});
+                const zoomed=canvas.getCamera();
+                send({deltaY:60,altKey:true});
+                const end=canvas.getCamera();
+                return {handled:!down&&!up&&horizontal, pageStill:scroll===window.scrollY,
+                    vertical:start.scale===moved.scale&&start.x===moved.x,
+                    distance:(moved.y-start.y)*start.scale, drift:Math.abs(restored.y-start.y),
+                    zoom:zoomed.scale>start.scale&&Math.abs(end.scale-start.scale)<1e-6};
+            }""")
+            assert wheel['handled'] and wheel['pageStill'] and wheel['vertical'], wheel
+            assert abs(wheel['distance'] - 48) < 1e-6 and wheel['drift'] < 1e-6 and wheel['zoom'], wheel
             page.evaluate('canvas.focusViewport()')
             expect(viewport).to_be_focused()
             page.evaluate('canvas.stop()')

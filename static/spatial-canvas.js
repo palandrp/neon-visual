@@ -168,8 +168,13 @@ const NEONSpatialCanvas = (() => {
     }
     function local(e){const r=frameBox.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
     function onWheel(e) {
-      if(!camera||(!e.ctrlKey&&!e.altKey&&e.target.closest('.ex-tile')))return;
-      e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?camera.height:1);
+      if(!camera||!e.deltaY)return;
+      e.preventDefault();
+      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?camera.height:1);
+      if(!e.ctrlKey&&!e.altKey&&e.target.closest('.ex-tile')){
+        pan(0,-delta);
+        return;
+      }
       zoom(Math.exp(-Math.max(-600,Math.min(600,delta))*.002),local(e));
     }
     function down(e) {
